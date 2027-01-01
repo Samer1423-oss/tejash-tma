@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tejash
+    runtime: node
+    plan: starter            # diskli tarif (oyiga ~$7). Bepul: "free" qiling, lekin ma'lumot o'chib turadi
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: tejash-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: BOT_TOKEN
+        sync: false          # Render deploy paytida so'raydi (BotFather tokeni)
+      - key: DATA_KEY
+        generateValue: true  # avtomatik maxfiy kalit; uni o'chirmang/almashtirmang
+      - key: DB_PATH
+        value: /var/data/tejash.db
