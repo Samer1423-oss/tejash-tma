@@ -7,6 +7,8 @@ const CONFLICT = 'Yuborilmay qolgan o‘zgarishlar bor, serverdagi ma’lumot es
 export type Mutate = (change: (s: State) => State) => void;
 export type Status = 'demo' | 'saved' | 'saving' | 'offline' | 'auth';
 
+// VITE_LOCAL_ONLY=1 (GitHub Pages): server yo‘q, ma’lumot faqat qurilmada saqlanadi
+const useServer = inTelegram && !import.meta.env.VITE_LOCAL_ONLY;
 const KEY = `tejash:${tg?.initDataUnsafe.user?.id ?? 'demo'}`;
 type Cache = { state: State; rev: number; dirty: boolean };
 const readCache = (): Cache | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
@@ -19,7 +21,7 @@ export const api = (path: string, method = 'GET', body?: unknown) => fetch(`/api
 
 export function useStore() {
   const [state, setState] = useState<State | null>(null);
-  const [status, setStatus] = useState<Status>(inTelegram ? 'saved' : 'demo');
+  const [status, setStatus] = useState<Status>(useServer ? 'saved' : 'demo');
   const ref = useRef<Cache>({ state: emptyState(), rev: 0, dirty: false });
   const queue = useRef<((s: State) => State)[]>([]);   // serverga hali yetmagan amallar
   const busy = useRef(false);
@@ -28,7 +30,7 @@ export function useStore() {
   const commit = (next: Cache) => { ref.current = next; writeCache(next); setState(next.state); };
 
   const flush = useCallback(async () => {
-    if (!inTelegram || busy.current || !ref.current.dirty) return;
+    if (!useServer || busy.current || !ref.current.dirty) return;
     busy.current = true;
     setStatus('saving');
     try {
@@ -58,7 +60,7 @@ export function useStore() {
   useEffect(() => {
     const cache = readCache();
     (async () => {
-      if (!inTelegram) return commit(cache ?? { state: emptyState(), rev: 0, dirty: false });
+      if (!useServer) return commit(cache ?? { state: emptyState(), rev: 0, dirty: false });
       try {
         const res = await api('state');
         if (res.status === 401) { setStatus('auth'); return; }
@@ -84,8 +86,8 @@ export function useStore() {
   const mutate: Mutate = useCallback(change => {
     const next = change(ref.current.state);
     if (next === ref.current.state) return;
-    if (inTelegram) queue.current.push(change);
-    commit({ ...ref.current, state: next, dirty: inTelegram });
+    if (useServer) queue.current.push(change);
+    commit({ ...ref.current, state: next, dirty: useServer });
     void flush();
   }, [flush]);
 
