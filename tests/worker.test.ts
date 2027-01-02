@@ -170,3 +170,22 @@ test('cron: 19:00 da faqat ruxsati borlarga, kuniga bir marta, navbat tiqilmaydi
   await h.cron();
   assert.equal(calls.length, before);
 });
+
+test('/api/rates: keshlanadi, manba ishlamasa eskisi qaytadi, ruxsatsiz foydalanuvchiga ham ochiq', async () => {
+  let t = Date.parse('2027-01-02T05:00:00Z'), calls = 0, fail = false;
+  const { api, deps } = await setup({ now: () => t });
+  deps.fetchRates = async () => { calls++; if (fail) throw new Error('net'); return { usd: 12300, rub: 155, date: '2027-01-02' }; };
+  const h2 = await createHandler(deps);                                   // fetchRates bilan qayta yaratamiz (bir xil baza)
+  const get = (u: number) => h2.fetch(new Request(ORIGIN + '/api/rates', { headers: { authorization: `tma ${sign(u)}` } }));
+  const a = await (await get(1)).json();                                  // 1 — to‘lamagan, baribir ko‘radi
+  assert.equal(a.usd, 12300); assert.equal(calls, 1);
+  await get(2); assert.equal(calls, 1);                                   // kesh
+  t += 7 * 3_600_000; fail = true;                                        // kesh eskirdi, manba yiqildi
+  const b = await get(1); assert.equal(b.status, 200); assert.equal((await b.json()).rub, 155);
+  assert.equal((await h2.fetch(new Request(ORIGIN + '/api/rates'))).status, 401);
+  void api;
+});
+test('/api/rates: manba va kesh yo‘q bo‘lsa 503', async () => {
+  const { api } = await setup();
+  assert.equal((await api(1, '/api/rates')).status, 503);
+});

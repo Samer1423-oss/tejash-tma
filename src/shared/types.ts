@@ -29,6 +29,8 @@ export interface Settings {
   currency: Currency;
   rate: number;            // 1 USD = ? UZS
   rubRate?: number;        // 1 RUB = ? UZS
+  autoRate?: boolean;      // Markaziy bank kursi avtomatik (standart: yoqilgan)
+  rateDate?: string;       // avtomatik kurs sanasi (YYYY-MM-DD)
   percent: number;         // har kirimdan %
   bonusShare: number;      // bazadan ortiq qismdan %
   baselineMode: 'average' | 'minimal' | 'manual';
@@ -45,5 +47,5 @@ export const INCOME_CATEGORIES = ['Maosh', 'Loyiha', 'Bonus', 'Savdo', 'Sovg‘a
 export const emptyState = (): State => ({
   version: 1, txs: [], recurring: [],
   goals: [{ id: 'cushion', name: 'Moliyaviy yostiqcha', target: 1_000_000_000, currency: 'UZS', emergency: true }],
-  settings: { currency: 'UZS', rate: 12000, rubRate: DEFAULT_RUB_RATE, percent: 10, bonusShare: 50, baselineMode: 'average', manualBaseline: 0, remindIncome: true, remindBills: true, remindMonth: true },
+  settings: { currency: 'UZS', rate: 12000, rubRate: DEFAULT_RUB_RATE, autoRate: true, percent: 10, bonusShare: 50, baselineMode: 'average', manualBaseline: 0, remindIncome: true, remindBills: true, remindMonth: true },
 });

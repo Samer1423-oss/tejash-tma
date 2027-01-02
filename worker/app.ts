@@ -5,6 +5,7 @@ import { exportFile } from '../src/shared/export.ts';
 import { DEFAULT_LANG, LANG_IDS, THEME_IDS, t } from '../src/shared/i18n.ts';
 import { reminders, today } from '../src/shared/logic.ts';
 import { stateSchema } from '../src/shared/schema.ts';
+import { parseCbu, type Rates } from '../src/shared/rates.ts';
 import { verifyInitData } from './auth.ts';
 import { importKey, open, seal, webhookSecret } from './crypto.ts';
 
@@ -15,9 +16,11 @@ export interface Deps {
   gate: Gate | null;               // null: to‘lov o‘chiq
   call: Call;                      // Telegram Bot API
   sendDocument(chatId: number, name: string, mime: string, body: string): Promise<boolean>;
+  fetchRates?: () => Promise<Rates | null>;   // Markaziy bank kursi (keshlanadi)
   ttlDays?: number;
   now?: () => number;
 }
+const RATES_TTL = 6 * 3_600_000;
 const MAX_BODY = 1_000_000;        // Durable Object qatori 2 MB dan oshmasin
 const profileSchema = z.object({ lang: z.enum(LANG_IDS).optional(), theme: z.enum(THEME_IDS).optional() });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -72,6 +75,14 @@ export async function createHandler(deps: Deps) {
       if (!gate) return json(200, { ok: true });
       const result = access.redeem(id, String(body?.code ?? '').slice(0, 40));
       return result === 'ok' ? json(200, { ok: true }) : json(result === 'locked' ? 429 : 400, { error: result });
+    }
+
+    if (path === '/api/rates' && method === 'GET') {   // ochiq ma'lumot: to'lovsiz ham ko'rinadi
+      const cached = JSON.parse(access.getSetting('rates') || 'null') as (Rates & { ts: number }) | null;
+      if (cached && now() - cached.ts < RATES_TTL) return json(200, cached);
+      const fresh = deps.fetchRates ? await deps.fetchRates().catch(() => null) : null;
+      if (fresh) { access.setSetting('rates', JSON.stringify({ ...fresh, ts: now() })); return json(200, { ...fresh, ts: now() }); }
+      return cached ? json(200, cached) : json(503, { error: 'rates' });   // manba ishlamasa eskisi
     }
 
     if (!allowed(id)) return json(403, { error: 'locked' });

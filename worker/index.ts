@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { loadGate, type SqliteLike } from '../server/access.ts';
 import type { Call } from '../server/commands.ts';
+import { parseCbu } from '../src/shared/rates.ts';
 import { createHandler, type Handler } from './app.ts';
 
 interface Env {
@@ -45,6 +46,10 @@ export class Tejash extends DurableObject<Env> {
         form.set('chat_id', String(chatId));
         form.set('document', new Blob([body], { type: mime }), name);
         return (await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: 'POST', body: form })).ok;
+      },
+      fetchRates: async () => {
+        const res = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/', { signal: AbortSignal.timeout(5000), headers: { accept: 'application/json' } });
+        return res.ok ? parseCbu(await res.json()) : null;
       },
       ttlDays: Math.max(1, Number(env.CODE_TTL_DAYS) || 7),
     });

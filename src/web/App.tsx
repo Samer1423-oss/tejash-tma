@@ -9,6 +9,7 @@ import { Goals } from './screens/Goals.tsx';
 import { History } from './screens/History.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { api, serverMode, useStore } from './store.ts';
+import type { Rates } from '../shared/rates.ts';
 import { tap } from './telegram.ts';
 
 const tabs = [['home', '⌂'], ['history', '≡'], ['goals', '◎'], ['stats', '▥'], ['settings', '⚙']] as const;
@@ -54,6 +55,18 @@ function Main() {
   const [tab, setTab] = useState<Tab>('home');
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  const auto = serverMode && !!state && state.settings.autoRate !== false;
+  useEffect(() => {   // Markaziy bank kursi: yangi yozuvlar uchun sozlamani yangilaydi (eski yozuvlar o'z kursida qoladi)
+    if (!auto) return;
+    void api('rates').then(r => r.ok ? r.json() as Promise<Rates> : null).then(r => {
+      if (!r) return;
+      mutate(st => {
+        const { rate, rubRate, rateDate } = st.settings;
+        if (Math.abs(rate - r.usd) < 0.005 && Math.abs((rubRate ?? 0) - r.rub) < 0.0005 && rateDate === r.date) return st;
+        return { ...st, settings: { ...st.settings, rate: r.usd, rubRate: r.rub, rateDate: r.date } };
+      });
+    }).catch(() => { /* qo'lda kiritilgan kurs ishlaydi */ });
+  }, [auto, mutate]);
   const notices = { demo: t('notice.demo'), offline: t('notice.offline'), auth: t('notice.auth'), locked: t('notice.locked'), saved: '', saving: '' };
 
   if (!state) return <p className="p-8 text-center text-hint">{status === 'auth' || status === 'locked' ? notices[status] : t('loading')}</p>;

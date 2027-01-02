@@ -22,6 +22,7 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
   const { t, lang } = useI18n();
   const [info, setInfo] = useState('');
   const s = state.settings;
+  const auto = serverMode && s.autoRate !== false;
   const set = (patch: Partial<S>) => mutate(st => ({ ...st, settings: { ...st.settings, ...patch } }));
 
   async function download(format: 'csv' | 'json') {
@@ -58,8 +59,14 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
       <Segmented value={s.currency} options={[['UZS', unitSum(lang)], ['USD', 'USD'], ['RUB', '₽ RUB']]} onChange={currency => {
         if (currency !== s.currency) set({ currency, manualBaseline: L.convert(s.manualBaseline, s.currency, currency, s.rate, s.rubRate) });
       }} />
-      <NumberField label={t('set.rate')} value={s.rate} onSave={rate => rate > 0 && set({ rate })} />
-      <NumberField label={t('set.rubRate')} value={s.rubRate ?? DEFAULT_RUB_RATE} onSave={rubRate => rubRate > 0 && set({ rubRate })} />
+      {serverMode && <label className="flex min-h-11 items-center justify-between">{t('set.autoRate')}
+        <input type="checkbox" checked={auto} className="!w-6 !min-h-0 size-6 accent-saving" onChange={e => set({ autoRate: e.target.checked })} /></label>}
+      {auto
+        ? <p className="text-sm text-hint">{t('set.autoInfo', { usd: L.moneyShort(s.rate * 100, 'UZS'), rub: L.moneyShort(Math.round((s.rubRate ?? DEFAULT_RUB_RATE) * 100), 'UZS'), date: s.rateDate ?? '—' })}</p>
+        : <>
+          <NumberField label={t('set.rate')} value={s.rate} onSave={rate => rate > 0 && set({ rate })} />
+          <NumberField label={t('set.rubRate')} value={s.rubRate ?? DEFAULT_RUB_RATE} onSave={rubRate => rubRate > 0 && set({ rubRate })} />
+        </>}
     </Card>
     <Card className="space-y-3">
       <Title>{t('set.rules')}</Title>
