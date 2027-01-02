@@ -24,7 +24,8 @@ function setup(paywall = true, byUsername = false) {
 test('/start: ruxsat yo‘q bo‘lsa to‘lov haqida, ilova tugmasi bilan', async () => {
   const { msg, sent } = setup();
   await msg(USER, { text: '/start' });
-  const [m] = sent(USER);
+  const [intro, m] = sent(USER);                                     // birinchi marta: avval tanishtiruv
+  assert.match(intro.text, /bazaviy oy/);
   assert.match(m.text, /\/pay/);
   assert.equal(m.reply_markup.inline_keyboard[0][0].web_app.url, 'https://app.example');
 });
@@ -32,8 +33,17 @@ test('/start: ruxsat yo‘q bo‘lsa to‘lov haqida, ilova tugmasi bilan', asyn
 test('to‘lov o‘chiq bo‘lsa /start oddiy salom, /pay “talab qilinmaydi”', async () => {
   const { msg, sent } = setup(false);
   await msg(USER, { text: '/start' }); await msg(USER, { text: '/pay' });
-  assert.match(sent(USER)[0].text, /xush kelibsiz/);
-  assert.match(sent(USER)[1].text, /talab qilinmaydi/);
+  assert.match(sent(USER)[0].text, /bazaviy oy/);
+  assert.match(sent(USER)[1].text, /xush kelibsiz/);
+  assert.match(sent(USER)[2].text, /talab qilinmaydi/);
+});
+
+test('tanishtiruv faqat birinchi /start da; /about har doim', async () => {
+  const { msg, sent } = setup();
+  await msg(USER, { text: '/start' }); await msg(USER, { text: '/start' }); await msg(USER, { text: '/about' });
+  const t = sent(USER).map(m => /bazaviy oy/.test(m.text));
+  assert.deepEqual(t, [true, false, false, true]);
+  assert.match(sent(USER).at(-1)!.text, /\/pay/);
 });
 
 test('/lang: tanlov saqlanadi va keyingi javoblar shu tilda', async () => {
@@ -123,7 +133,7 @@ test('/revoke va /grant faqat admin uchun', async () => {
 });
 
 test('buyruqlar ro‘yxati tilga va to‘lov holatiga qarab', () => {
-  assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
+  assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
   assert.ok(!commandList('en', false).some(c => c.command === 'pay'));
   assert.equal(commandList('en', true)[0].description, 'Open the app');
 });
@@ -195,7 +205,7 @@ test('taklif mukofoti: maqsad 0 bo‘lsa yoki to‘lov o‘chiq bo‘lsa ishlama
   await b.msg(USER, { text: '/pay' });
   assert.match(b.sent(USER)[0].text, /5 ta do‘st/g);
   await b.msg(OTHER, { text: '/start' });
-  assert.match(b.sent(OTHER)[0].text, /5 ta do‘st/g);
+  assert.match(b.sent(OTHER)[1].text, /5 ta do‘st/g);
   const free = setup(false);
   await free.msg(USER, { text: '/share' });
   assert.ok(!/bepul ochiladi/.test(free.sent(USER)[0].text));

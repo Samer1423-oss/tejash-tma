@@ -103,7 +103,7 @@ test('webhook: noto‘g‘ri maxfiy so‘z rad etiladi; /start javobi ilova manz
   assert.equal((await hook(update, 'wrong-secret')).status, 403);
   assert.equal(calls.length, 0);
   assert.equal((await hook(update)).status, 200);
-  const sent = calls.find(c => c.method === 'sendMessage')!;
+  const sent = calls.filter(c => c.method === 'sendMessage').at(-1)!;   // oxirgisi: salom + tugma (oldin tanishtiruv)
   assert.equal(sent.body.chat_id, 5);
   assert.equal(sent.body.reply_markup.inline_keyboard[0][0].web_app.url, ORIGIN);
   assert.match(sent.body.text, /\/pay/);                        // ruxsatsiz: to‘lov haqida

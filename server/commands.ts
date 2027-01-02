@@ -19,7 +19,7 @@ export interface TgUpdate { update_id: number; message?: TgMessage; callback_que
 
 /** BotFather menyusidagi buyruqlar ro‘yxati (to‘lov o‘chiq bo‘lsa /pay va /code ko‘rsatilmaydi). */
 export function commandList(lang: Lang, paywall: boolean) {
-  const all = ['start', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help'] as const;
+  const all = ['start', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help'] as const;
   return all.filter(c => paywall || (c !== 'pay' && c !== 'code'))
     .map(c => ({ command: c, description: t(lang, `cmd.${c}` as Key) }));
 }
@@ -77,6 +77,9 @@ async function handleMessage(ctx: Ctx, m: TgMessage) {
     }
   }
 
+  // Birinchi marta kirganlarga qisqa tanishtiruv (keyin odatdagi salom xabari keladi)
+  if (fresh && /^\/start(?:@\w+)?(?:\s|$)/i.test(text)) await send(ctx, chat, t(lang, 'bot.intro'));
+
   if (text.startsWith('/')) {
     const [head, ...rest] = text.split(/\s+/);
     return command(ctx, chat, from, lang, head.slice(1).split('@')[0].toLowerCase(), rest.join(' '));
@@ -94,6 +97,8 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
   switch (cmd) {
     case 'start':
       await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked') + (ok ? '' : promo(ctx, lang)), openApp(ctx, lang)); return;
+    case 'about':
+      await send(ctx, chat, t(lang, 'bot.about'), openApp(ctx, lang)); return;
     case 'help':
       const admin = ctx.gate?.adminUsername;   // ADMIN_USERNAME (kichik harfda saqlanadi, Telegram uchun baribir bir xil)
       await send(ctx, chat, t(lang, 'bot.help') + (admin ? t(lang, 'bot.helpContact', { admin: `@${admin}` }) : '') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : ''),
