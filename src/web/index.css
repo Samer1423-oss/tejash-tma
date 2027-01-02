@@ -150,7 +150,3 @@ select option { color: #111; }
 .screen > *:nth-child(4) { animation-delay: 150ms } .screen > *:nth-child(5) { animation-delay: 200ms }
 .screen > *:nth-child(n+6) { animation-delay: 250ms }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-
-/* Katalog: gorizontal aylantirish (karuseli, kategoriyalar) */
-.no-scrollbar { scrollbar-width: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }

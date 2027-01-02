@@ -12,7 +12,7 @@ export interface GateInfo { price: number; card: string; holder: string; bot: st
 const ERRORS = ['invalid', 'expired', 'used', 'revoked', 'locked'];
 
 /** Ruxsat yo‘q foydalanuvchiga: to‘lov yo‘riqnomasi va kod kiritish. */
-export function Gate({ gate, onGranted, embedded = false }: { gate: GateInfo; onGranted(): void; embedded?: boolean }) {
+export function Gate({ gate, onGranted }: { gate: GateInfo; onGranted(): void }) {
   const { t, lang } = useI18n();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -38,10 +38,9 @@ export function Gate({ gate, onGranted, embedded = false }: { gate: GateInfo; on
     void navigator.clipboard?.writeText(gate.card.replace(/\s/g, '')).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
   };
 
-  const Wrap = embedded ? 'div' : 'main';
-  return <Wrap className={embedded ? 'space-y-3' : 'screen mx-auto max-w-md space-y-3 p-3 pb-10'}>
+  return <main className="screen mx-auto max-w-md space-y-3 p-3 pb-10">
     <Card>
-      {embedded ? <p className="text-lg font-semibold">{t('gate.title')}</p> : <h1 className="text-3xl font-semibold">{t('gate.title')}</h1>}
+      <h1 className="text-3xl font-semibold">{t('gate.title')}</h1>
       <p className="mt-1 text-sm text-hint">{t('gate.intro')}</p>
       <dl className="mt-4 space-y-3 text-sm">
         <div><dt className="text-hint">{t('gate.price')}</dt><dd className="hero-num text-4xl">{L.money(gate.price * 100, 'UZS', lang)}</dd></div>
@@ -75,5 +74,5 @@ export function Gate({ gate, onGranted, embedded = false }: { gate: GateInfo; on
       <Button className="w-full" disabled={busy || code.trim().length < 6} onClick={() => void submit()}>{t('gate.enter')}</Button>
     </Card>
     <Card className="space-y-3"><LanguagePicker /><ThemePicker /></Card>
-  </Wrap>;
+  </main>;
 }

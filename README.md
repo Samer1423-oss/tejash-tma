@@ -76,13 +76,3 @@ Baza: `users(id, data BLOB shifrlangan State, rev, reminded)`. State sxemasi: `s
 - USD kursi qo‘lda kiritiladi. Yozuvni tahrirlash yo‘q: o‘chirib, qayta kiritiladi.
 
 Testlar: `npm test`.
-
-## Modullar katalogi (storefront)
-
-Mini App do‘kon ko‘rinishida ochiladi: qidiruv, kategoriya tablari, modul kartochkalari va ularning sahifasi (bottom sheet).
-Ruxsati yo‘q foydalanuvchi katalogni ko‘radi, modulni ochmoqchi bo‘lsa to‘lov/kod oynasi chiqadi (botdagi `/pay`, `/code` oqimi).
-
-- Modullar ro‘yxati: `src/shared/appsCatalog.ts`. **Yangi modul** qo‘shish uchun `CATALOG` ga obyekt yozing (matnlar uz/ru/en, kirill o‘zbekchadan avtomatik), so‘ng `src/web/ModuleHost.tsx` dagi `MODULE_SCREENS` ga ekranni ulang.
-- Faollashtirilgan modullar `State.modules` da saqlanadi (asosiy modul doim faol).
-- **Deep link:** Mini App manzili oxiriga `?m=<modul>` (`core`, `reserve`, `recurring`, `goals`, `export`) yoki Telegram `startapp=<modul>`. Botda `/apps` barcha modullarga tugma beradi, `/open goals` bittasiga.
-- Barcha modullar bitta to‘lov bilan ochiladi. Reyting va yuklab olish sonlari ko‘rsatilmaydi (soxta raqam yo‘q), faqat badge: Asosiy, Yangi, Tavsiya.

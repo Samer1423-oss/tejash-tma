@@ -46,17 +46,6 @@ test('tanishtiruv faqat birinchi /start da; /about har doim', async () => {
   assert.match(sent(USER).at(-1)!.text, /\/pay/);
 });
 
-test('/apps: har modul uchun deep link tugmasi; /open <id> bitta modulga; noma’lum id rad etiladi', async () => {
-  const { msg, sent } = setup();
-  await msg(USER, { text: '/apps' });
-  const urls = sent(USER).at(-1)!.reply_markup.inline_keyboard.flat().map((b: any) => b.web_app.url);
-  assert.deepEqual(urls, ['core', 'reserve', 'recurring', 'goals', 'export'].map(id => `https://app.example/?m=${id}`));
-  await msg(USER, { text: '/open goals' });
-  assert.equal(sent(USER).at(-1)!.reply_markup.inline_keyboard[0][0].web_app.url, 'https://app.example/?m=goals');
-  await msg(USER, { text: '/open nope' });
-  assert.match(sent(USER).at(-1)!.text, /\/apps/);
-});
-
 test('/lang: tanlov saqlanadi va keyingi javoblar shu tilda', async () => {
   const { msg, press, sent, calls, ctx } = setup();
   await msg(USER, { text: '/lang' });
@@ -144,7 +133,7 @@ test('/revoke va /grant faqat admin uchun', async () => {
 });
 
 test('buyruqlar ro‘yxati tilga va to‘lov holatiga qarab', () => {
-  assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'apps', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
+  assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
   assert.ok(!commandList('en', false).some(c => c.command === 'pay'));
   assert.equal(commandList('en', true)[0].description, 'Open the app');
 });

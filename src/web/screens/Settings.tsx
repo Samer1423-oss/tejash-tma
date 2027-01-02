@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import * as L from '../../shared/logic.ts';
 import { unitSum } from '../../shared/i18n.ts';
+import { exportFile } from '../../shared/export.ts';
 import { stateSchema } from '../../shared/schema.ts';
 import { DEFAULT_RUB_RATE, emptyState, type Settings as S, type State } from '../../shared/types.ts';
 import { demoState } from '../demo.ts';
-import { exportData } from '../exportData.ts';
 import { LanguagePicker, ThemePicker } from '../PrefsPicker.tsx';
 import { useI18n } from '../prefs.ts';
 import { api, serverMode, type Mutate } from '../store.ts';
 import { confirmAction, tg } from '../telegram.ts';
 import { Button, Card, Field, Segmented, Title } from '../ui.tsx';
 
-export function NumberField({ label, value, onSave, max = 1e12 }: { label: string; value: number; onSave(n: number): void; max?: number }) {
+function NumberField({ label, value, onSave, max = 1e12 }: { label: string; value: number; onSave(n: number): void; max?: number }) {
   return <Field label={label}><input key={value} inputMode="decimal" defaultValue={value} onBlur={e => {
     const n = Number(e.target.value.replace(/\s/g, '').replace(',', '.'));
     if (e.target.value.trim() && Number.isFinite(n) && n >= 0 && n <= max) onSave(n); else e.target.value = String(value);
@@ -33,7 +33,18 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
   const auto = serverMode && s.autoRate !== false;
   const set = (patch: Partial<S>) => mutate(st => ({ ...st, settings: { ...st.settings, ...patch } }));
 
-  const download = async (format: 'csv' | 'json') => { const m = await exportData(state, format, t); if (m) setInfo(m); };
+  async function download(format: 'csv' | 'json') {
+    if (serverMode) {   // Telegram ichida fayl bot orqali chatga yuboriladi
+      tg?.requestWriteAccess?.();
+      const res = await api('export', 'POST', { format }).catch(() => null);
+      setInfo(res?.ok ? t('set.sent') : t('set.notSent'));
+      return;
+    }
+    const f = exportFile(state, format);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f.body], { type: f.mime }));
+    a.download = f.name; a.click(); URL.revokeObjectURL(a.href);
+  }
   async function restore(file?: File) {
     if (!file) return;
     try {

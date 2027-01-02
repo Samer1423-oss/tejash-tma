@@ -39,8 +39,7 @@ export interface Settings {
   remindBills: boolean;
   remindMonth: boolean;
 }
-export interface State { version: 1; txs: Tx[]; recurring: Recurring[]; goals: Goal[]; settings: Settings;
-  /** Katalogdan faollashtirilgan modullar (asosiy modul doim faol). */ modules?: string[] }
+export interface State { version: 1; txs: Tx[]; recurring: Recurring[]; goals: Goal[]; settings: Settings }
 
 export const EXPENSE_CATEGORIES = ['Oziq-ovqat', 'Transport', 'Ijara', 'Kommunal', 'Aloqa', 'Sog‘liq', 'Ta’lim', 'Kiyim', 'Dam olish', 'Qarz', 'Boshqa'];
 export const INCOME_CATEGORIES = ['Maosh', 'Loyiha', 'Bonus', 'Savdo', 'Sovg‘a', 'Boshqa'];
