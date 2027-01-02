@@ -5,9 +5,10 @@ import { LanguagePicker, ThemePicker } from './PrefsPicker.tsx';
 import { useI18n } from './prefs.ts';
 import { api } from './store.ts';
 import { success, tg } from './telegram.ts';
-import { Button, Card, Title } from './ui.tsx';
+import { Button, Card, Progress, Title } from './ui.tsx';
 
-export interface GateInfo { price: number; card: string; holder: string; bot: string | null }
+export interface Invite { link: string; share: string; count: number; goal: number }
+export interface GateInfo { price: number; card: string; holder: string; bot: string | null; invite?: Invite | null }
 const ERRORS = ['invalid', 'expired', 'used', 'revoked', 'locked'];
 
 /** Ruxsat yo‘q foydalanuvchiga: to‘lov yo‘riqnomasi va kod kiritish. */
@@ -55,6 +56,16 @@ export function Gate({ gate, onGranted }: { gate: GateInfo; onGranted(): void })
       </ol>
       {gate.bot && <Button className="mt-3 w-full" onClick={openBot}>{t('gate.openBot')}</Button>}
     </Card>
+    {gate.invite && gate.invite.goal > 0 && <Card className="space-y-3">
+      <Title>{t('inv.title')}</Title>
+      <p className="text-sm">{t('inv.promo', { goal: gate.invite.goal })}</p>
+      <Progress value={gate.invite.count / gate.invite.goal} />
+      <p className="text-sm text-hint">{t('inv.progress', { n: gate.invite.count, goal: gate.invite.goal })}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => { const u = gate.invite!.share; if (tg?.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }}>{t('inv.share')}</Button>
+        <Button kind="soft" onClick={() => { void navigator.clipboard?.writeText(gate.invite!.link).catch(() => {}); }}>{t('inv.copy')}</Button>
+      </div>
+    </Card>}
     <Card className="space-y-3">
       <Title>{t('gate.enter')}</Title>
       <input value={code} placeholder={t('gate.codePh')} autoCapitalize="characters" autoComplete="off" maxLength={16}

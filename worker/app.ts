@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createAccess, type Gate, type SqliteLike } from '../server/access.ts';
-import { commandList, handleUpdate, inviteLink, shareUrl, type Call, type Ctx, type TgUpdate } from '../server/commands.ts';
+import { commandList, goalOf, handleUpdate, inviteLink, shareUrl, type Call, type Ctx, type TgUpdate } from '../server/commands.ts';
 import { exportFile } from '../src/shared/export.ts';
 import { DEFAULT_LANG, LANG_IDS, THEME_IDS, t } from '../src/shared/i18n.ts';
 import { reminders, today } from '../src/shared/logic.ts';
@@ -16,6 +16,7 @@ export interface Deps {
   gate: Gate | null;               // null: to‘lov o‘chiq
   call: Call;                      // Telegram Bot API
   sendDocument(chatId: number, name: string, mime: string, body: string): Promise<boolean>;
+  referralGoal?: number;                       // nechta do'st taklif qilsa bepul (standart 10, 0 = o'chiq)
   fetchRates?: () => Promise<Rates | null>;   // Markaziy bank kursi (keshlanadi)
   ttlDays?: number;
   now?: () => number;
@@ -37,7 +38,7 @@ export async function createHandler(deps: Deps) {
   if (gate && !gate.adminId) gate.adminId = Number(access.getSetting('admin_id')) || 0;   // ADMIN_USERNAME oldin bog‘langan bo‘lsa
 
   const allowed = (id: number) => !gate || id === gate.adminId || access.hasAccess(id);
-  const ctxFor = (origin: string): Ctx => ({ call, access, gate, url: origin, username: access.getSetting('bot_username'), ttlDays });
+  const ctxFor = (origin: string): Ctx => ({ call, access, gate, url: origin, username: access.getSetting('bot_username'), ttlDays, referralGoal: deps.referralGoal });
   type Row = { data: string; rev: number };
   const getRow = (id: number) => sql.prepare('SELECT data, rev FROM users WHERE id = ?').get(id) as Row | undefined;
   const readState = async (id: number) => {
@@ -63,7 +64,7 @@ export async function createHandler(deps: Deps) {
     if (path === '/api/profile' && method === 'GET') {
       const p = access.profile(id), ok = allowed(id);
       const link = inviteLink(access.getSetting('bot_username'), id);
-      return json(200, { lang: p.lang, theme: p.theme, access: ok, invite: link ? { link, share: shareUrl(link, t(p.lang ?? DEFAULT_LANG, 'bot.inviteText')), count: access.referralCount(id) } : null,
+      return json(200, { lang: p.lang, theme: p.theme, access: ok, invite: link ? { link, share: shareUrl(link, t(p.lang ?? DEFAULT_LANG, 'bot.inviteText')), count: access.referralCount(id), goal: ok ? 0 : goalOf(ctxFor('')) } : null,
         gate: ok || !gate ? null : { price: gate.price, card: gate.card, holder: gate.holder, bot: access.getSetting('bot_username') } });
     }
     if (path === '/api/profile' && method === 'PUT') {

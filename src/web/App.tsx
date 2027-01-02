@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isLang, isTheme } from '../shared/i18n.ts';
-import { Gate, type GateInfo } from './Gate.tsx';
+import { Gate, type GateInfo, type Invite } from './Gate.tsx';
 import { getPrefs, setPrefs, useI18n } from './prefs.ts';
 import { EntrySheet, type SheetKind } from './sheets.tsx';
 import { Analytics } from './screens/Analytics.tsx';
@@ -16,7 +16,7 @@ const tabs = [['home', '⌂'], ['history', '≡'], ['goals', '◎'], ['stats', '
 type Tab = (typeof tabs)[number][0];
 
 type Access = { status: 'loading' | 'open' | 'locked' | 'auth'; gate: GateInfo | null };
-type Profile = { lang: string | null; theme: string | null; access: boolean; gate: GateInfo | null };
+type Profile = { lang: string | null; theme: string | null; access: boolean; gate: GateInfo | null; invite?: Invite | null };
 
 /** Server rejimida ruxsat va til/mavzuni serverdan oladi. Serversiz rejimda doim ochiq. */
 function useAccess() {
@@ -33,7 +33,7 @@ function useAccess() {
       if (!p.lang || !p.theme) {   // server hali bilmasa: qurilmadagi tanlovni yuboramiz (bot shu tilda yozadi)
         void api('profile', 'PUT', { ...(p.lang ? {} : { lang: local.lang }), ...(p.theme ? {} : { theme: local.theme }) }).catch(() => {});
       }
-      setAccess({ status: p.access ? 'open' : 'locked', gate: p.gate });
+      setAccess({ status: p.access ? 'open' : 'locked', gate: p.gate ? { ...p.gate, invite: p.invite ?? null } : null });
     } catch { setAccess({ status: 'open', gate: null }); }   // oflayn: server baribir har so‘rovda tekshiradi
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);

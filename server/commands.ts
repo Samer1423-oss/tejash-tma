@@ -3,7 +3,9 @@ import { normalizeCode, type Access, type Gate } from './access.ts';
 
 /** Telegram API chaqiruvi. Haqiqiy ishda fetch, testda soxta. */
 export type Call = (method: string, body: unknown) => Promise<{ ok: boolean; result?: unknown }>;
-export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number }
+export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number; referralGoal?: number }
+/** Necha do'st taklif qilgan odamga ilova bepul ochiladi (0 = o'chiq). */
+export const goalOf = (ctx: Ctx) => ctx.gate ? (ctx.referralGoal ?? 10) : 0;
 
 export interface TgUser { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }
 export interface TgMessage {
@@ -28,6 +30,8 @@ const fullName = (u: TgUser) => [u.first_name, u.last_name].filter(Boolean).join
 export const inviteLink = (username: string | null, id: number) => username ? `https://t.me/${username}?start=r${id}` : null;
 export const shareUrl = (link: string, text: string) => `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 
+/** Ruxsat yo'qlarga: "do'st taklif qiling — bepul" eslatmasi. */
+const promo = (ctx: Ctx, lang: Lang) => goalOf(ctx) > 0 ? '\n\n' + t(lang, 'bot.refPromo', { goal: goalOf(ctx) }) : '';
 const isAdmin = (ctx: Ctx, id: number) => ctx.gate?.adminId === id;
 const allowed = (ctx: Ctx, id: number) => !ctx.gate || isAdmin(ctx, id) || ctx.access.hasAccess(id);
 const langOf = (ctx: Ctx, id: number, code?: string): Lang => ctx.access.profile(id).lang ?? langFromTelegram(code);
@@ -61,7 +65,14 @@ async function handleMessage(ctx: Ctx, m: TgMessage) {
   const ref = /^\/start(?:@\w+)?\s+r(\d{1,15})$/i.exec(text);
   if (ref && fresh && ctx.access.addReferral(from.id, Number(ref[1]))) {
     const by = Number(ref[1]);
-    await send(ctx, by, t(langOf(ctx, by), 'bot.friendJoined', { name: from.first_name ?? '—' })).catch(() => {});
+    const bl = langOf(ctx, by), n = ctx.access.referralCount(by), goal = goalOf(ctx);
+    if (goal > 0 && n >= goal && !allowed(ctx, by)) {   // maqsadga yetdi: ilova bepul ochiladi
+      ctx.access.grant(by);
+      await send(ctx, by, t(bl, 'bot.friendJoined', { name: from.first_name ?? '—' }) + '\n\n' + t(bl, 'bot.rewardUnlocked', { goal }), openApp(ctx, bl)).catch(() => {});
+    } else {
+      const progress = goal > 0 && !allowed(ctx, by) ? '\n' + t(bl, 'bot.friendProgress', { n, goal }) : '';
+      await send(ctx, by, t(bl, 'bot.friendJoined', { name: from.first_name ?? '—' }) + progress).catch(() => {});
+    }
   }
 
   if (text.startsWith('/')) {
@@ -80,20 +91,21 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
   const ok = allowed(ctx, from.id);
   switch (cmd) {
     case 'start':
-      await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked'), openApp(ctx, lang)); return;
+      await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked') + (ok ? '' : promo(ctx, lang)), openApp(ctx, lang)); return;
     case 'help':
       await send(ctx, chat, t(lang, 'bot.help') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : '')); return;
     case 'share': {
       const link = inviteLink(ctx.username, from.id);
       if (!link) { await send(ctx, chat, t(lang, 'bot.shareNoLink')); return; }
       const n = ctx.access.referralCount(from.id);
-      await send(ctx, chat, t(lang, 'bot.share', { link }) + (n ? '\n\n' + t(lang, 'bot.invited', { n }) : ''),
+      const goal = goalOf(ctx), left = goal > 0 && !ok;
+      await send(ctx, chat, t(lang, 'bot.share', { link }) + (left ? '\n\n' + t(lang, 'bot.refPromo', { goal }) : '') + (n ? '\n\n' + t(lang, 'bot.invited', { n }) + (left ? ` (${n}/${goal})` : '') : ''),
         { reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.shareBtn'), url: shareUrl(link, t(lang, 'bot.inviteText')) }]] } }); return;
     }
     case 'pay': {
       if (!ctx.gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
       if (ok) { await send(ctx, chat, t(lang, 'bot.hasAccess')); return; }
-      await send(ctx, chat, t(lang, 'bot.pay', { card: ctx.gate.card, holder: ctx.gate.holder || '—', price: priceText(ctx.gate, lang) })); return;
+      await send(ctx, chat, t(lang, 'bot.pay', { card: ctx.gate.card, holder: ctx.gate.holder || '—', price: priceText(ctx.gate, lang) }) + promo(ctx, lang)); return;
     }
     case 'code': {
       if (!ctx.gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }

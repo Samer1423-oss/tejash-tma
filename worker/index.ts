@@ -9,7 +9,7 @@ import { createHandler, type Handler } from './app.ts';
 interface Env {
   TEJASH: any;
   BOT_TOKEN: string; DATA_KEY: string;
-  PRICE_UZS?: string; CARD_NUMBER?: string; CARD_HOLDER?: string; ADMIN_USERNAME?: string; ADMIN_TG_ID?: string; CODE_TTL_DAYS?: string;
+  PRICE_UZS?: string; REFERRAL_GOAL?: string; CARD_NUMBER?: string; CARD_HOLDER?: string; ADMIN_USERNAME?: string; ADMIN_TG_ID?: string; CODE_TTL_DAYS?: string;
 }
 
 const tgCall = (token: string): Call => async (method, body) => {
@@ -51,6 +51,7 @@ export class Tejash extends DurableObject<Env> {
         const res = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/', { signal: AbortSignal.timeout(5000), headers: { accept: 'application/json' } });
         return res.ok ? parseCbu(await res.json()) : null;
       },
+      referralGoal: env.REFERRAL_GOAL === undefined || env.REFERRAL_GOAL === '' ? 10 : Math.max(0, Math.floor(Number(env.REFERRAL_GOAL)) || 0),
       ttlDays: Math.max(1, Number(env.CODE_TTL_DAYS) || 7),
     });
   }

@@ -201,3 +201,11 @@ test('/api/profile: shaxsiy taklif havolasi (bot nomi saqlangach) va hisob', asy
   await hook({ update_id: 5, message: { message_id: 5, chat: { id: 7, type: 'private' }, from: { id: 7, first_name: 'Vali', language_code: 'uz' }, text: '/start r1' } });
   assert.equal((await (await api(1, '/api/profile')).json()).invite.count, 1);
 });
+
+test('/api/profile: ruxsatsizga taklif maqsadi (goal) ko‘rinadi, ruxsatlida 0', async () => {
+  const { api, h } = await setup();
+  await h.fetch(new Request(ORIGIN + '/setup'));
+  assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 10);
+  h.access.grant(1);
+  assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 0);
+});
