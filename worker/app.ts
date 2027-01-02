@@ -16,7 +16,7 @@ export interface Deps {
   gate: Gate | null;               // null: to‘lov o‘chiq
   call: Call;                      // Telegram Bot API
   sendDocument(chatId: number, name: string, mime: string, body: string): Promise<boolean>;
-  referralGoal?: number;                       // nechta do'st taklif qilsa bepul (standart 10, 0 = o'chiq)
+  referralGoal?: number;                       // nechta do'st taklif qilsa bepul (standart 5, 0 = o'chiq)
   fetchRates?: () => Promise<Rates | null>;   // Markaziy bank kursi (keshlanadi)
   ttlDays?: number;
   now?: () => number;

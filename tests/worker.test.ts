@@ -205,7 +205,7 @@ test('/api/profile: shaxsiy taklif havolasi (bot nomi saqlangach) va hisob', asy
 test('/api/profile: ruxsatsizga taklif maqsadi (goal) ko‘rinadi, ruxsatlida 0', async () => {
   const { api, h } = await setup();
   await h.fetch(new Request(ORIGIN + '/setup'));
-  assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 10);
+  assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 5);
   h.access.grant(1);
   assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 0);
 });

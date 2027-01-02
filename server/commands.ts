@@ -5,7 +5,7 @@ import { normalizeCode, type Access, type Gate } from './access.ts';
 export type Call = (method: string, body: unknown) => Promise<{ ok: boolean; result?: unknown }>;
 export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number; referralGoal?: number }
 /** Necha do'st taklif qilgan odamga ilova bepul ochiladi (0 = o'chiq). */
-export const goalOf = (ctx: Ctx) => ctx.gate ? (ctx.referralGoal ?? 10) : 0;
+export const goalOf = (ctx: Ctx) => ctx.gate ? (ctx.referralGoal ?? 5) : 0;
 
 export interface TgUser { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }
 export interface TgMessage {

@@ -172,20 +172,20 @@ test('taklif: o‘zini yoki eski foydalanuvchini taklif qilib bo‘lmaydi, noto�
   assert.equal(ctx.access.referralCount(USER), 0);
 });
 
-test('10 ta do‘st taklif qilgan odamga ilova avtomatik bepul ochiladi', async () => {
+test('5 ta do‘st taklif qilgan odamga ilova avtomatik bepul ochiladi', async () => {
   const { msg, sent, ctx } = setup();
   assert.equal(ctx.access.hasAccess(USER), false);
   await msg(USER, { text: '/start' });
-  for (let i = 0; i < 9; i++) await msg(1000 + i, { text: `/start r${USER}` });
-  assert.equal(ctx.access.hasAccess(USER), false);                       // 9 ta: hali yetmaydi
-  assert.match(sent(USER).at(-1)!.text, /9\/10/);                         // progress ko‘rsatiladi
-  await msg(1009, { text: `/start r${USER}` });                           // 10-chi
+  for (let i = 0; i < 4; i++) await msg(1000 + i, { text: `/start r${USER}` });
+  assert.equal(ctx.access.hasAccess(USER), false);                       // 4 ta: hali yetmaydi
+  assert.match(sent(USER).at(-1)!.text, /4\/5/);                         // progress ko‘rsatiladi
+  await msg(1004, { text: `/start r${USER}` });                           // 5-chi
   assert.equal(ctx.access.hasAccess(USER), true);
   const last = sent(USER).at(-1)!;
   assert.match(last.text, /bepul ochildi/);
   assert.equal(last.reply_markup.inline_keyboard[0][0].web_app.url, 'https://app.example');
-  await msg(1010, { text: `/start r${USER}` });                           // 11-chi: qayta xabar/grant yo‘q, faqat hisob
-  assert.equal(ctx.access.referralCount(USER), 11);
+  await msg(1005, { text: `/start r${USER}` });                           // 6-chi: qayta xabar/grant yo‘q, faqat hisob
+  assert.equal(ctx.access.referralCount(USER), 6);
 });
 test('taklif mukofoti: maqsad 0 bo‘lsa yoki to‘lov o‘chiq bo‘lsa ishlamaydi; /pay va /start da eslatma bor', async () => {
   const a = setup(); a.ctx.referralGoal = 0;
@@ -193,9 +193,9 @@ test('taklif mukofoti: maqsad 0 bo‘lsa yoki to‘lov o‘chiq bo‘lsa ishlama
   assert.equal(a.ctx.access.hasAccess(USER), false);
   const b = setup();
   await b.msg(USER, { text: '/pay' });
-  assert.match(b.sent(USER)[0].text, /10 ta do‘st/);
+  assert.match(b.sent(USER)[0].text, /5 ta do‘st/g);
   await b.msg(OTHER, { text: '/start' });
-  assert.match(b.sent(OTHER)[0].text, /10 ta do‘st/);
+  assert.match(b.sent(OTHER)[0].text, /5 ta do‘st/g);
   const free = setup(false);
   await free.msg(USER, { text: '/share' });
   assert.ok(!/bepul ochiladi/.test(free.sent(USER)[0].text));
