@@ -3,7 +3,7 @@ import * as L from '../../shared/logic.ts';
 import { unitSum } from '../../shared/i18n.ts';
 import { exportFile } from '../../shared/export.ts';
 import { stateSchema } from '../../shared/schema.ts';
-import { emptyState, type Settings as S, type State } from '../../shared/types.ts';
+import { DEFAULT_RUB_RATE, emptyState, type Settings as S, type State } from '../../shared/types.ts';
 import { demoState } from '../demo.ts';
 import { LanguagePicker, ThemePicker } from '../PrefsPicker.tsx';
 import { useI18n } from '../prefs.ts';
@@ -55,10 +55,11 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
     </Card>
     <Card className="space-y-3">
       <Title>{t('set.currency')}</Title>
-      <Segmented value={s.currency} options={[['UZS', unitSum(lang)], ['USD', 'USD']]} onChange={currency => {
-        if (currency !== s.currency) set({ currency, manualBaseline: L.convert(s.manualBaseline, s.currency, currency, s.rate) });
+      <Segmented value={s.currency} options={[['UZS', unitSum(lang)], ['USD', 'USD'], ['RUB', '₽ RUB']]} onChange={currency => {
+        if (currency !== s.currency) set({ currency, manualBaseline: L.convert(s.manualBaseline, s.currency, currency, s.rate, s.rubRate) });
       }} />
       <NumberField label={t('set.rate')} value={s.rate} onSave={rate => rate > 0 && set({ rate })} />
+      <NumberField label={t('set.rubRate')} value={s.rubRate ?? DEFAULT_RUB_RATE} onSave={rubRate => rubRate > 0 && set({ rubRate })} />
     </Card>
     <Card className="space-y-3">
       <Title>{t('set.rules')}</Title>

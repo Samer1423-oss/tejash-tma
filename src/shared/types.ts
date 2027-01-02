@@ -1,4 +1,6 @@
-export type Currency = 'UZS' | 'USD';
+export type Currency = 'UZS' | 'USD' | 'RUB';
+/** Kurs berilmagan eski yozuvlar uchun: 1 RUB = ? UZS. */
+export const DEFAULT_RUB_RATE = 150;
 export type TxType = 'income' | 'expense' | 'saving';
 
 /** Pul doim butun sonda: so‘m yoki dollarning 1/100 qismi. */
@@ -8,6 +10,7 @@ export interface Tx {
   amount: number;          // saving: musbat = jamg‘armaga, manfiy = jamg‘armadan
   currency: Currency;
   rate: number;            // yozuv paytidagi 1 USD = ? UZS
+  rubRate?: number;        // yozuv paytidagi 1 RUB = ? UZS (eski yozuvlarda yo‘q)
   date: string;            // YYYY-MM-DD
   category: string;
   tags: string[];
@@ -24,7 +27,8 @@ export interface Recurring {
 export interface Goal { id: string; name: string; target: number; currency: Currency; emergency: boolean }
 export interface Settings {
   currency: Currency;
-  rate: number;
+  rate: number;            // 1 USD = ? UZS
+  rubRate?: number;        // 1 RUB = ? UZS
   percent: number;         // har kirimdan %
   bonusShare: number;      // bazadan ortiq qismdan %
   baselineMode: 'average' | 'minimal' | 'manual';
@@ -41,5 +45,5 @@ export const INCOME_CATEGORIES = ['Maosh', 'Loyiha', 'Bonus', 'Savdo', 'Sovg‘a
 export const emptyState = (): State => ({
   version: 1, txs: [], recurring: [],
   goals: [{ id: 'cushion', name: 'Moliyaviy yostiqcha', target: 1_000_000_000, currency: 'UZS', emergency: true }],
-  settings: { currency: 'UZS', rate: 12000, percent: 10, bonusShare: 50, baselineMode: 'average', manualBaseline: 0, remindIncome: true, remindBills: true, remindMonth: true },
+  settings: { currency: 'UZS', rate: 12000, rubRate: DEFAULT_RUB_RATE, percent: 10, bonusShare: 50, baselineMode: 'average', manualBaseline: 0, remindIncome: true, remindBills: true, remindMonth: true },
 });

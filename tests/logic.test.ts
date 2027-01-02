@@ -51,3 +51,20 @@ test('valyuta, formatlash, CSV himoyasi', () => {
   const s = L.addTx(emptyState(), { type: 'expense', amount: 100, currency: 'UZS', date: '2027-01-01', category: 'Boshqa', tags: [], note: '=1+1' });
   assert.match(toCsv(s), /"'=1\+1"/);
 });
+test('rubl: konvertatsiya, formatlash, eski yozuvlar (rubRate yo‘q) buzilmaydi', () => {
+  assert.equal(L.convert(100_00, 'RUB', 'UZS', 12000, 150), m(15_000));
+  assert.equal(L.convert(m(15_000), 'UZS', 'RUB', 12000, 150), 100_00);
+  assert.equal(L.convert(10_00, 'USD', 'RUB', 12000, 150), 800_00);          // $10 = 800 ₽ (12000/150 = 80)
+  assert.equal(L.convert(100_00, 'USD', 'UZS', 12000), m(1_200_000));         // avvalgi hisob o‘zgarmagan
+  assert.equal(L.money(1_250_050, 'RUB'), '12 500.50 ₽');
+  assert.equal(L.money(m(3000), 'RUB'), '3 000 ₽');
+  let s = emptyState();
+  s.settings.rubRate = 160;
+  s = L.addTx(s, { type: 'income', amount: m(1000), currency: 'RUB', date: '2027-01-05', category: 'Maosh', tags: [], note: '' });
+  assert.equal(s.txs[0].rubRate, 160);
+  assert.equal(L.monthStats(s, '2027-01').income, m(160_000));               // 1000 ₽ × 160 = 160 000 so‘m
+  s.settings.rubRate = 200;                                                   // keyin kurs o‘zgarsa, eski yozuv o‘z kursida qoladi
+  assert.equal(L.monthStats(s, '2027-01').income, m(160_000));
+  const old = { ...s.txs[0] }; delete old.rubRate;
+  assert.equal(L.monthStats({ ...s, txs: [old] }, '2027-01').income, m(150_000));
+});

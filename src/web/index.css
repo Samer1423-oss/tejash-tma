@@ -112,7 +112,7 @@ body::after {
 /* ---------- Tipografiya ---------- */
 h1, h2 { font-family: var(--serif); letter-spacing: .005em; }
 .hero-num {
-  font-family: var(--serif); font-weight: 600; letter-spacing: -.01em;
+  font-family: var(--sans); font-weight: 700; letter-spacing: -.02em;
   background: linear-gradient(120deg, var(--accent-2), var(--accent) 60%, var(--accent-2));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }

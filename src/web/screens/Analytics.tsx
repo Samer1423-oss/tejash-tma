@@ -19,7 +19,7 @@ export function Analytics({ state }: { state: State }) {
 
   const totals = new Map<string, number>();
   for (const x of state.txs) if (x.type === 'expense' && L.monthOf(x.date) === selected)
-    totals.set(x.category, (totals.get(x.category) ?? 0) + L.convert(x.amount, x.currency, cur, x.rate));
+    totals.set(x.category, (totals.get(x.category) ?? 0) + L.convert(x.amount, x.currency, cur, x.rate, x.rubRate));
   const categories = [...totals].sort((a, b) => b[1] - a[1]);
 
   return <>

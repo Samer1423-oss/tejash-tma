@@ -12,7 +12,7 @@ type Props = { kind: SheetKind; state: State; mutate: Mutate; onClose(): void };
 
 const CurrencyPick = ({ value, onChange }: { value: Currency; onChange(c: Currency): void }) => {
   const { lang } = useI18n();
-  return <Segmented value={value} onChange={onChange} options={[['UZS', unitSum(lang)], ['USD', 'USD']]} />;
+  return <Segmented value={value} onChange={onChange} options={[['UZS', unitSum(lang)], ['USD', 'USD'], ['RUB', '₽ RUB']]} />;
 };
 /** Yozilayotganda minglarni ajratadi: 1000000 → 1 000 000 (o'nli qism saqlanadi, parseAmount bo'shliqlarni tashlaydi). */
 const groupAmount = (raw: string) => {
@@ -81,7 +81,7 @@ function SavingForm({ state, mutate, onClose }: Props) {
   const [goalId, setGoalId] = useState(state.goals[0]?.id ?? '');
   const goal = state.goals.find(g => g.id === goalId);
   const minor = L.parseAmount(amount);
-  const available = goal ? L.convert(L.goalSaved(state, goal.id), goal.currency, currency, state.settings.rate) : 0;
+  const available = goal ? L.convert(L.goalSaved(state, goal.id), goal.currency, currency, state.settings.rate, state.settings.rubRate) : 0;
   const tooMuch = direction === 'out' && minor > available;
   const save = () => {
     const id = L.uid();

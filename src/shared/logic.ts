@@ -1,5 +1,5 @@
 import { DEFAULT_LANG, t, unitSum, type Lang } from './i18n.ts';
-import type { Currency, Recurring, State, Tx } from './types.ts';
+import { DEFAULT_RUB_RATE, type Currency, type Recurring, type State, type Tx } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -17,26 +17,28 @@ export function daysIn(month: string) {
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 // ---------- Valyuta ----------
-export function convert(amount: number, from: Currency, to: Currency, rate: number) {
+/** rate: 1 USD = ? UZS, rub: 1 RUB = ? UZS. Hammasi UZS orqali hisoblanadi. */
+export function convert(amount: number, from: Currency, to: Currency, rate: number, rub: number = DEFAULT_RUB_RATE) {
   if (from === to) return amount;
-  return Math.round(from === 'USD' ? amount * rate : amount / rate);
+  const uzs = (c: Currency) => (c === 'USD' ? rate : c === 'RUB' ? rub : 1);
+  return Math.round((amount * uzs(from)) / uzs(to));
 }
-const inBase = (s: State, t: Tx) => convert(t.amount, t.currency, s.settings.currency, t.rate);
+const inBase = (s: State, t: Tx) => convert(t.amount, t.currency, s.settings.currency, t.rate, t.rubRate);
 function fmt(minor: number, currency: Currency) {
   const value = minor / 100;
-  const digits = currency === 'USD' && minor % 100 !== 0 ? 2 : 0;
+  const digits = currency !== 'UZS' && minor % 100 !== 0 ? 2 : 0;
   const [int, frac] = Math.abs(value).toFixed(digits).split('.');
   const text = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (frac ? '.' + frac : '');
   return { text, sign: value < 0 && /[1-9]/.test(text) ? '−' : '' };
 }
 export function money(minor: number, currency: Currency, lang: Lang = DEFAULT_LANG) {
   const { text, sign } = fmt(minor, currency);
-  return currency === 'USD' ? `${sign}$${text}` : `${sign}${text} ${unitSum(lang)}`;
+  return currency === 'USD' ? `${sign}$${text}` : currency === 'RUB' ? `${sign}${text} ₽` : `${sign}${text} ${unitSum(lang)}`;
 }
 /** Birliksiz yozuv (kartochkalar uchun): 1 250 000 yoki $12. */
 export function moneyShort(minor: number, currency: Currency) {
   const { text, sign } = fmt(minor, currency);
-  return currency === 'USD' ? `${sign}$${text}` : `${sign}${text}`;
+  return currency === 'USD' ? `${sign}$${text}` : currency === 'RUB' ? `${sign}${text} ₽` : `${sign}${text}`;
 }
 export function parseAmount(input: string): number {
   const n = Number(input.replace(/\s/g, '').replace(',', '.'));
@@ -79,7 +81,7 @@ export function goalSaved(s: State, goalId: string) {
   const goal = s.goals.find(g => g.id === goalId);
   if (!goal) return 0;
   return s.txs.filter(t => t.type === 'saving' && t.goalId === goalId)
-    .reduce((sum, t) => sum + convert(t.amount, t.currency, goal.currency, t.rate), 0);
+    .reduce((sum, t) => sum + convert(t.amount, t.currency, goal.currency, t.rate, t.rubRate), 0);
 }
 /** Summani taqsimlaydi: avval yostiqcha, to‘lsa keyingi maqsadlar, ortgani yostiqchaga. */
 export function allocate(s: State, amount: number, currency: Currency) {
@@ -87,7 +89,7 @@ export function allocate(s: State, amount: number, currency: Currency) {
   const parts: { goalId: string; amount: number }[] = [];
   let left = amount;
   for (const g of ordered) {
-    const room = convert(Math.max(0, g.target - goalSaved(s, g.id)), g.currency, currency, s.settings.rate);
+    const room = convert(Math.max(0, g.target - goalSaved(s, g.id)), g.currency, currency, s.settings.rate, s.settings.rubRate);
     const part = Math.min(room, left);
     if (part > 0) { parts.push({ goalId: g.id, amount: part }); left -= part; }
   }
@@ -99,26 +101,26 @@ export function allocate(s: State, amount: number, currency: Currency) {
 }
 /** Yangi kirimdan qancha tejash tavsiya etiladi (foiz + "yaxshi oy" bonusi). */
 export function savingPlan(s: State, amount: number, currency: Currency, date: string) {
-  const { percent, bonusShare, rate, currency: base } = s.settings;
+  const { percent, bonusShare, rate, rubRate, currency: base } = s.settings;
   const norm = baseline(s, monthOf(date));
   const before = monthStats(s, monthOf(date)).income;
-  const added = convert(amount, currency, base, rate);
+  const added = convert(amount, currency, base, rate, rubRate);
   const excess = norm === null || norm <= 0 ? 0 : Math.max(0, before + added - norm) - Math.max(0, before - norm);
   const fromPercent = Math.round((amount * percent) / 100);
-  const bonus = Math.round((convert(excess, base, currency, rate) * bonusShare) / 100);
+  const bonus = Math.round((convert(excess, base, currency, rate, rubRate) * bonusShare) / 100);
   return { fromPercent, bonus, total: Math.min(amount, fromPercent + bonus) };
 }
 
 // ---------- Amallar (har biri yangi State qaytaradi) ----------
-type NewTx = Omit<Tx, 'id' | 'rate'> & { id?: string };
+type NewTx = Omit<Tx, 'id' | 'rate' | 'rubRate'> & { id?: string };
 export function addTx(s: State, input: NewTx, autoSave = false): State {
-  const tx: Tx = { ...input, id: input.id ?? uid(), rate: s.settings.rate };
+  const tx: Tx = { ...input, id: input.id ?? uid(), rate: s.settings.rate, rubRate: s.settings.rubRate };
   if (s.txs.some(t => t.id === tx.id)) return s;
   const extra: Tx[] = [];
   if (autoSave && tx.type === 'income') {
     const { total } = savingPlan(s, tx.amount, tx.currency, tx.date);
     for (const p of allocate(s, total, tx.currency)) {
-      extra.push({ id: `${tx.id}-${p.goalId}`, type: 'saving', amount: p.amount, currency: tx.currency, rate: tx.rate,
+      extra.push({ id: `${tx.id}-${p.goalId}`, type: 'saving', amount: p.amount, currency: tx.currency, rate: tx.rate, rubRate: tx.rubRate,
         date: tx.date, category: 'Avto-tejash', tags: [], note: '', goalId: p.goalId, parentId: tx.id });
     }
   }
