@@ -14,10 +14,17 @@ const CurrencyPick = ({ value, onChange }: { value: Currency; onChange(c: Curren
   const { lang } = useI18n();
   return <Segmented value={value} onChange={onChange} options={[['UZS', unitSum(lang)], ['USD', 'USD']]} />;
 };
+/** Yozilayotganda minglarni ajratadi: 1000000 → 1 000 000 (o'nli qism saqlanadi, parseAmount bo'shliqlarni tashlaydi). */
+const groupAmount = (raw: string) => {
+  const clean = raw.replace(/[^\d.,]/g, '').replace(',', '.');
+  const [int = '', ...rest] = clean.split('.');
+  const grouped = int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return rest.length ? `${grouped}.${rest.join('').slice(0, 2)}` : grouped;
+};
 const AmountInput = ({ value, onChange }: { value: string; onChange(v: string): void }) => {
   const { t } = useI18n();
   return <input autoFocus inputMode="decimal" placeholder="0" aria-label={t('sh.amount')} value={value}
-    onChange={e => onChange(e.target.value)} className="!min-h-16 text-center !text-3xl font-semibold" />;
+    onChange={e => onChange(groupAmount(e.target.value))} className="!min-h-16 text-center !text-3xl font-semibold tabular-nums" />;
 };
 
 export function EntrySheet(props: Props) {
