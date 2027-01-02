@@ -3,7 +3,7 @@ import { isLang, isTheme } from '../shared/i18n.ts';
 import { Gate, type GateInfo, type Invite } from './Gate.tsx';
 import { getPrefs, setPrefs, useI18n } from './prefs.ts';
 import { EntrySheet, type SheetKind } from './sheets.tsx';
-import { Report } from './screens/Report.tsx';
+import { Analytics } from './screens/Analytics.tsx';
 import { Dashboard } from './screens/Dashboard.tsx';
 import { Goals } from './screens/Goals.tsx';
 import { History } from './screens/History.tsx';
@@ -87,7 +87,7 @@ function Main() {
       {tab === 'home' && <Dashboard {...props} />}
       {tab === 'history' && <History {...props} />}
       {tab === 'goals' && <Goals {...props} />}
-      {tab === 'stats' && <Report state={state} />}
+      {tab === 'stats' && <Analytics state={state} />}
       {tab === 'settings' && <Settings state={state} mutate={mutate} />}
     </main>
     {tab !== 'settings' && <nav className="fixed inset-x-0 bottom-0 z-10 px-3 pb-[calc(.75rem+env(safe-area-inset-bottom))]">
