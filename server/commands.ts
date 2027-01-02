@@ -5,7 +5,9 @@ import { normalizeCode, type Access, type Gate } from './access.ts';
 export type Call = (method: string, body: unknown) => Promise<{ ok: boolean; result?: unknown }>;
 export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number; referralGoal?: number;
   /** Server qo'shimcha ko'rsatkichlari (ma'lumoti bor foydalanuvchilar, bugungi so'rovlar). */
-  extraStats?: () => { data: number; requestsToday: number } }
+  extraStats?: () => { data: number; requestsToday: number };
+  /** Adminni qoldirib hamma foydalanuvchi ma'lumotini (ilova holati) o'chiradi. */
+  wipeData?: (keepId: number) => void }
 /** Necha do'st taklif qilgan odamga ilova bepul ochiladi (0 = o'chiq). */
 export const goalOf = (ctx: Ctx) => ctx.gate ? (ctx.referralGoal ?? 5) : 0;
 
@@ -145,6 +147,12 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
       await send(ctx, chat, t(lang, 'admin.stats', { users: st.users, access: st.withAccess, pending: st.pending, paid: st.paid, refs: st.referrals,
         data: ex ? ex.data : '—', req: ex ? ex.requestsToday : '—' })); return;
     }
+    case 'reset': {
+      if (!isAdmin(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.unknown')); return; }
+      const st = ctx.access.stats();
+      await send(ctx, chat, t(lang, 'admin.wipeAsk', { n: Math.max(0, st.users - 1) }), { reply_markup: { inline_keyboard: [[
+        { text: t(lang, 'admin.wipeYes'), callback_data: 'wipe:yes' }, { text: t(lang, 'admin.wipeNo'), callback_data: 'wipe:no' }]] } }); return;
+    }
     case 'revoke': case 'grant': {
       if (!isAdmin(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.unknown')); return; }
       if (!arg.trim() || (cmd === 'grant' && !/^\d+$/.test(arg.trim()))) { await send(ctx, chat, t(lang, 'admin.usage', { cmd: cmd === 'grant' ? '/grant 123456789' : '/revoke KOD | ID' })); return; }
@@ -201,6 +209,14 @@ async function handleCallback(ctx: Ctx, q: TgCallback) {
     if (!isTheme(v)) { await answer(); return; }
     ctx.access.setProfile(from.id, { theme: v });
     await answer(); await edit(t(lang, 'bot.themeSet')); return;
+  }
+  if (data.startsWith('wipe:')) {
+    if (!ctx.gate || from.id !== ctx.gate.adminId) { await answer(t(lang, 'admin.denied')); return; }
+    if (data === 'wipe:yes') {
+      const n = ctx.access.wipeUsers(from.id); ctx.wipeData?.(from.id);
+      await answer(); await edit(t(lang, 'admin.wipeDone', { n }));
+    } else { await answer(); await edit(t(lang, 'admin.wipeCancel')); }
+    return;
   }
   const pay = /^pay:(ok|no):(\d+)$/.exec(data);
   if (pay) {

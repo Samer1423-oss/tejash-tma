@@ -70,6 +70,16 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
       db.prepare('UPDATE profiles SET lang = COALESCE(?, lang), theme = COALESCE(?, theme) WHERE id = ?').run(patch.lang ?? null, patch.theme ?? null, id);
     },
     hasAccess: (id: number) => profileRow(id)?.access === 1,
+    /** Adminni qoldirib hamma foydalanuvchini (profil, to'lov, kod, taklif) o'chiradi. Qaytadi: o'chirilgan profillar soni. */
+    wipeUsers(keepId: number): number {
+      const n = Number((db.prepare('SELECT COUNT(*) AS n FROM profiles WHERE id != ?').get(keepId) as { n: number }).n);
+      db.prepare('DELETE FROM profiles WHERE id != ?').run(keepId);
+      db.prepare('DELETE FROM payments WHERE user_id != ?').run(keepId);
+      db.prepare('DELETE FROM codes WHERE user_id != ?').run(keepId);
+      db.prepare('DELETE FROM referrals WHERE user_id != ? AND by_id != ?').run(keepId, keepId);
+      db.prepare('DELETE FROM referrals WHERE user_id != ?').run(keepId);
+      return n;
+    },
     /** Foydalanuvchi botga avval yozganmi (profili bormi)? Taklif faqat yangi foydalanuvchi uchun hisoblanadi. */
     known: (id: number) => profileRow(id) !== undefined,
     /** Do'st taklifi: har foydalanuvchi faqat bitta taklif qiluvchiga biriktiriladi, o'zini taklif qila olmaydi. */

@@ -211,6 +211,24 @@ test('taklif mukofoti: maqsad 0 bo‘lsa yoki to‘lov o‘chiq bo‘lsa ishlama
   assert.ok(!/bepul ochiladi/.test(free.sent(USER)[0].text));
 });
 
+test('/reset: faqat admin, tasdiqlash bilan; admin qoladi, boshqalar o‘chadi', async () => {
+  const { msg, press, sent, ctx } = setup();
+  let wiped = -1; ctx.wipeData = k => { wiped = k; };
+  await msg(ADMIN, { text: '/start' }); await msg(USER, { text: '/start' }); await msg(OTHER, { text: '/start' });
+  ctx.access.grant(USER);
+  await msg(USER, { text: '/reset' });                                   // oddiy foydalanuvchi: hech narsa bo‘lmaydi
+  assert.ok(!sent(USER).some(m => m.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'wipe:yes'));
+  await press(USER, 'wipe:yes');
+  assert.equal(ctx.access.hasAccess(USER), true);
+  await msg(ADMIN, { text: '/reset' });
+  assert.match(sent(ADMIN).at(-1)!.text, /2 ta/);
+  await press(ADMIN, 'wipe:no');
+  assert.equal(ctx.access.known(USER), true);
+  await press(ADMIN, 'wipe:yes');
+  assert.equal(ctx.access.known(USER), false); assert.equal(ctx.access.known(OTHER), false); assert.equal(ctx.access.known(ADMIN), true);
+  assert.equal(wiped, ADMIN);
+});
+
 test('/stats faqat admin uchun, raqamlar to‘g‘ri', async () => {
   const { msg, sent, press } = setup();
   await msg(USER, { text: '/stats' });

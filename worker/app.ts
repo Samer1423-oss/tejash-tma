@@ -51,6 +51,7 @@ export async function createHandler(deps: Deps) {
   };
   const allowed = (id: number) => !gate || id === gate.adminId || access.hasAccess(id);
   const ctxFor = (origin: string): Ctx => ({ call, access, gate, url: origin, username: access.getSetting('bot_username'), ttlDays, referralGoal: deps.referralGoal,
+    wipeData: keep => { sql.prepare('DELETE FROM users WHERE id != ?').run(keep); },
     extraStats: () => ({ data: Number((sql.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n), requestsToday: Math.max(hits, stored()) }) });
   type Row = { data: string; rev: number };
   const getRow = (id: number) => sql.prepare('SELECT data, rev FROM users WHERE id = ?').get(id) as Row | undefined;
