@@ -5,10 +5,10 @@ import { confirmAction, inTelegram, initData, tg } from './telegram.ts';
 const CONFLICT = 'Yuborilmay qolgan o‘zgarishlar bor, serverdagi ma’lumot esa boshqa qurilmada yangilangan. Shu qurilmadagisi saqlansinmi? (Bekor qilinsa, serverdagisi olinadi.)';
 
 export type Mutate = (change: (s: State) => State) => void;
-export type Status = 'demo' | 'saved' | 'saving' | 'offline' | 'auth';
+export type Status = 'demo' | 'saved' | 'saving' | 'offline' | 'auth' | 'locked';
 
 // VITE_LOCAL_ONLY=1 (GitHub Pages): server yo‘q, ma’lumot faqat qurilmada saqlanadi
-const useServer = inTelegram && !import.meta.env.VITE_LOCAL_ONLY;
+export const serverMode = inTelegram && !import.meta.env.VITE_LOCAL_ONLY;
 const KEY = `tejash:${tg?.initDataUnsafe.user?.id ?? 'demo'}`;
 type Cache = { state: State; rev: number; dirty: boolean };
 const readCache = (): Cache | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
@@ -21,7 +21,7 @@ export const api = (path: string, method = 'GET', body?: unknown) => fetch(`/api
 
 export function useStore() {
   const [state, setState] = useState<State | null>(null);
-  const [status, setStatus] = useState<Status>(useServer ? 'saved' : 'demo');
+  const [status, setStatus] = useState<Status>(serverMode ? 'saved' : 'demo');
   const ref = useRef<Cache>({ state: emptyState(), rev: 0, dirty: false });
   const queue = useRef<((s: State) => State)[]>([]);   // serverga hali yetmagan amallar
   const busy = useRef(false);
@@ -30,7 +30,7 @@ export function useStore() {
   const commit = (next: Cache) => { ref.current = next; writeCache(next); setState(next.state); };
 
   const flush = useCallback(async () => {
-    if (!useServer || busy.current || !ref.current.dirty) return;
+    if (!serverMode || busy.current || !ref.current.dirty) return;
     busy.current = true;
     setStatus('saving');
     try {
@@ -46,6 +46,7 @@ export function useStore() {
           continue;
         }
         if (res.status === 401) { setStatus('auth'); return; }
+        if (res.status === 403) { setStatus('locked'); return; }
         if (!res.ok) throw new Error(String(res.status));
         const { rev } = await res.json();
         queue.current.splice(0, count);
@@ -60,10 +61,11 @@ export function useStore() {
   useEffect(() => {
     const cache = readCache();
     (async () => {
-      if (!useServer) return commit(cache ?? { state: emptyState(), rev: 0, dirty: false });
+      if (!serverMode) return commit(cache ?? { state: emptyState(), rev: 0, dirty: false });
       try {
         const res = await api('state');
         if (res.status === 401) { setStatus('auth'); return; }
+        if (res.status === 403) { setStatus('locked'); return; }
         if (!res.ok) throw new Error();
         const remote = await res.json();
         // oflayn qilingan o‘zgarishlar jimgina yo‘qolmasligi kerak
@@ -86,8 +88,8 @@ export function useStore() {
   const mutate: Mutate = useCallback(change => {
     const next = change(ref.current.state);
     if (next === ref.current.state) return;
-    if (useServer) queue.current.push(change);
-    commit({ ...ref.current, state: next, dirty: useServer });
+    if (serverMode) queue.current.push(change);
+    commit({ ...ref.current, state: next, dirty: serverMode });
     void flush();
   }, [flush]);
 

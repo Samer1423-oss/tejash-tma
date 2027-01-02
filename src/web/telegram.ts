@@ -1,8 +1,10 @@
 type TG = {
-  initData: string; initDataUnsafe: { user?: { id: number; first_name?: string } };
+  initData: string; initDataUnsafe: { user?: { id: number; first_name?: string; language_code?: string } };
   ready(): void; expand(): void; requestWriteAccess?(): void; isVersionAtLeast(v: string): boolean;
   HapticFeedback?: { impactOccurred(s: string): void; notificationOccurred(s: string): void };
   BackButton?: { show(): void; hide(): void; onClick(f: () => void): void; offClick(f: () => void): void };
+  setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void;
+  openTelegramLink?(url: string): void;
   showConfirm?(message: string, cb: (ok: boolean) => void): void;
 };
 declare global { interface Window { Telegram?: { WebApp: TG } } }

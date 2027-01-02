@@ -1,0 +1,148 @@
+import { randomInt } from 'node:crypto';
+import { isLang, isTheme, type Lang, type Theme } from '../src/shared/i18n.ts';
+
+/** better-sqlite3 va node:sqlite ikkalasiga mos minimal interfeys. */
+export interface SqliteLike {
+  exec(sql: string): unknown;
+  prepare(sql: string): {
+    run(...args: any[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+    get(...args: any[]): unknown;
+    all(...args: any[]): unknown[];
+  };
+}
+
+export type CodeStatus = 'unused' | 'used' | 'expired' | 'revoked';
+export type RedeemResult = 'ok' | 'invalid' | 'expired' | 'used' | 'revoked' | 'locked';
+
+/** Pullik kirish sozlamasi. Hammasi berilmasa (CARD_NUMBER, PRICE_UZS, ADMIN_TG_ID) to‘lov o‘chiq, ilova hammaga ochiq. */
+export interface Gate { price: number; card: string; holder: string; adminId: number }
+export function loadGate(env: Record<string, string | undefined>): Gate | null {
+  const price = Number(env.PRICE_UZS), adminId = Number(env.ADMIN_TG_ID);
+  const card = (env.CARD_NUMBER ?? '').trim();
+  if (!card || !Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(adminId) || adminId <= 0) return null;
+  const digits = card.replace(/\s/g, '');
+  return { price: Math.round(price), card: /^\d{12,19}$/.test(digits) ? digits.replace(/(.{4})/g, '$1 ').trim() : card, holder: (env.CARD_HOLDER ?? '').trim(), adminId };
+}
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 0/O, 1/I chalkashmasin
+const CODE_LEN = 8;
+const MAX_FAILS = 8, FAIL_WINDOW_MS = 60 * 60_000;
+
+export const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[\s-]/g, '');
+
+export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () => number } = {}) {
+  const ttlDays = opts.ttlDays ?? 7;
+  const now = opts.now ?? Date.now;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, lang TEXT, theme TEXT, access INTEGER NOT NULL DEFAULT 0, granted_at INTEGER);
+    CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER);
+    CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, payment_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
+    CREATE INDEX IF NOT EXISTS codes_user ON codes (user_id);
+    CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id, status);
+  `);
+  const fails = new Map<number, { count: number; reset: number }>();
+
+  type ProfileRow = { lang: string | null; theme: string | null; access: number };
+  const profileRow = (id: number) => db.prepare('SELECT lang, theme, access FROM profiles WHERE id = ?').get(id) as ProfileRow | undefined;
+  const ensure = (id: number) => { db.prepare('INSERT OR IGNORE INTO profiles (id) VALUES (?)').run(id); };
+  const grant = (id: number) => { ensure(id); db.prepare('UPDATE profiles SET access = 1, granted_at = ? WHERE id = ?').run(now(), id); };
+
+  function newCode(): string {
+    let code = '';
+    for (let i = 0; i < CODE_LEN; i++) code += ALPHABET[randomInt(ALPHABET.length)];
+    return code;
+  }
+
+  return {
+    profile(id: number): { lang: Lang | null; theme: Theme | null; access: boolean } {
+      const r = profileRow(id), lang = r?.lang, theme = r?.theme;
+      return { lang: isLang(lang) ? lang : null, theme: isTheme(theme) ? theme : null, access: r?.access === 1 };
+    },
+    setProfile(id: number, patch: { lang?: Lang; theme?: Theme }) {
+      ensure(id);
+      db.prepare('UPDATE profiles SET lang = COALESCE(?, lang), theme = COALESCE(?, theme) WHERE id = ?').run(patch.lang ?? null, patch.theme ?? null, id);
+    },
+    hasAccess: (id: number) => profileRow(id)?.access === 1,
+    grant,
+
+    // ----- To‘lov cheklari -----
+    pendingPayment(userId: number): number | null {
+      const r = db.prepare("SELECT id FROM payments WHERE user_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(userId) as { id: number } | undefined;
+      return r?.id ?? null;
+    },
+    createPayment(userId: number): number {
+      return Number(db.prepare("INSERT INTO payments (user_id, status, created_at) VALUES (?, 'pending', ?)").run(userId, now()).lastInsertRowid);
+    },
+    deletePayment(id: number) { db.prepare("DELETE FROM payments WHERE id = ? AND status = 'pending'").run(id); },
+    /** Rad etish: faqat kutilayotgan chek uchun, bir marta. Foydalanuvchi ID qaytadi. */
+    rejectPayment(id: number): number | null {
+      const r = db.prepare("SELECT user_id FROM payments WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
+      if (!r) return null;
+      const res = db.prepare("UPDATE payments SET status = 'rejected', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), id);
+      return Number(res.changes) === 1 ? r.user_id : null;
+    },
+    /** Tasdiqlash: chek holati o‘zgaradi va foydalanuvchiga bog‘langan yangi kod beriladi. Ikki marta bosilsa null. */
+    approvePayment(id: number): { userId: number; code: string; expiresAt: number } | null {
+      const r = db.prepare("SELECT user_id FROM payments WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
+      if (!r) return null;
+      const res = db.prepare("UPDATE payments SET status = 'approved', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), id);
+      if (Number(res.changes) !== 1) return null;
+      const created = now(), expiresAt = created + ttlDays * 86_400_000;
+      for (;;) {
+        const code = newCode();
+        const ins = db.prepare("INSERT OR IGNORE INTO codes (code, user_id, status, payment_id, created_at, expires_at) VALUES (?, ?, 'unused', ?, ?, ?)")
+          .run(code, r.user_id, id, created, expiresAt);
+        if (Number(ins.changes) === 1) return { userId: r.user_id, code, expiresAt };
+      }
+    },
+
+    // ----- Kodlar -----
+    /** Kodni faqat egasi ishlata oladi, bir marta. Begona kod "invalid" ko‘rinadi (mavjudligi sezilmasin). */
+    redeem(userId: number, raw: string): RedeemResult {
+      const f = fails.get(userId);
+      if (f && f.reset > now() && f.count >= MAX_FAILS) return 'locked';
+      const fail = (r: RedeemResult): RedeemResult => {
+        const cur = f && f.reset > now() ? f : { count: 0, reset: now() + FAIL_WINDOW_MS };
+        fails.set(userId, { count: cur.count + 1, reset: cur.reset });
+        return r;
+      };
+      const code = normalizeCode(raw);
+      if (code.length !== CODE_LEN) return fail('invalid');
+      const row = db.prepare('SELECT user_id, status, expires_at FROM codes WHERE code = ?').get(code) as { user_id: number; status: string; expires_at: number } | undefined;
+      if (!row || row.user_id !== userId) return fail('invalid');
+      if (row.status === 'revoked') return fail('revoked');
+      if (row.status === 'used') return fail('used');
+      if (row.status === 'expired' || row.expires_at <= now()) {
+        db.prepare("UPDATE codes SET status = 'expired' WHERE code = ? AND status = 'unused'").run(code);
+        return fail('expired');
+      }
+      const res = db.prepare("UPDATE codes SET status = 'used', used_at = ? WHERE code = ? AND status = 'unused' AND user_id = ?").run(now(), code, userId);
+      if (Number(res.changes) !== 1) return fail('used');
+      grant(userId);
+      fails.delete(userId);
+      return 'ok';
+    },
+    codeStatus(code: string): CodeStatus | null {
+      const row = db.prepare('SELECT status, expires_at FROM codes WHERE code = ?').get(normalizeCode(code)) as { status: CodeStatus; expires_at: number } | undefined;
+      if (!row) return null;
+      return row.status === 'unused' && row.expires_at <= now() ? 'expired' : row.status;
+    },
+    /** Kod yoki foydalanuvchi ID bo‘yicha bekor qiladi. Ishlatilgan kod bo‘lsa, ruxsat ham olib tashlanadi. Bekor qilinganlar soni qaytadi. */
+    revoke(target: string): number {
+      const asId = /^\d+$/.test(target.trim()) ? Number(target) : null;
+      const rows = (asId !== null
+        ? db.prepare("SELECT code, user_id, status FROM codes WHERE user_id = ? AND status IN ('unused','used')").all(asId)
+        : db.prepare("SELECT code, user_id, status FROM codes WHERE code = ? AND status IN ('unused','used')").all(normalizeCode(target))) as { code: string; user_id: number; status: string }[];
+      for (const r of rows) {
+        db.prepare("UPDATE codes SET status = 'revoked' WHERE code = ?").run(r.code);
+        db.prepare('UPDATE profiles SET access = 0 WHERE id = ?').run(r.user_id);
+      }
+      if (asId !== null) {   // kodsiz qo‘lda berilgan ruxsat (/grant) ham olinadi
+        const had = profileRow(asId)?.access === 1;
+        if (had) { db.prepare('UPDATE profiles SET access = 0 WHERE id = ?').run(asId); if (!rows.length) return 1; }
+      }
+      return rows.length;
+    },
+  };
+}
+export type Access = ReturnType<typeof createAccess>;

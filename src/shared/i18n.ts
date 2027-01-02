@@ -1,0 +1,424 @@
+// Ilova va bot uchun umumiy tarjimalar. Manba til: o‘zbek (lotin).
+// O‘zbek (kirill) matnlari lotin matndan avtomatik transliteratsiya qilinadi.
+
+export const LANG_IDS = ['uz', 'uz-cyrl', 'ru', 'en'] as const;
+export type Lang = (typeof LANG_IDS)[number];
+export const THEME_IDS = ['auto', 'light', 'dark', 'emerald', 'gold'] as const;
+export type Theme = (typeof THEME_IDS)[number];
+
+export const LANG_NAMES: Record<Lang, string> = { uz: 'O‘zbekcha', 'uz-cyrl': 'Ўзбекча', ru: 'Русский', en: 'English' };
+export const DEFAULT_LANG: Lang = 'uz';
+
+export const isLang = (v: unknown): v is Lang => typeof v === 'string' && (LANG_IDS as readonly string[]).includes(v);
+export const isTheme = (v: unknown): v is Theme => typeof v === 'string' && (THEME_IDS as readonly string[]).includes(v);
+
+/** Telegram language_code dan tilni taxmin qiladi. */
+export function langFromTelegram(code?: string | null): Lang {
+  const c = (code ?? '').toLowerCase();
+  if (c.startsWith('ru')) return 'ru';
+  if (c.startsWith('en')) return 'en';
+  return 'uz';
+}
+
+// ---------- Lotin → kirill ----------
+const CYR: Record<string, string> = {
+  a: 'а', b: 'б', c: 'ц', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'ҳ', i: 'и', j: 'ж', k: 'к', l: 'л', m: 'м', n: 'н',
+  o: 'о', p: 'п', q: 'қ', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', w: 'в', x: 'х', y: 'й', z: 'з',
+};
+const APOS = /[‘’ʻʼ'`]/;
+const isLetter = (c: string) => /\p{L}/u.test(c);
+
+function convert(s: string): string {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], low = ch.toLowerCase(), up = ch !== low;
+    const nx = (s[i + 1] ?? '').toLowerCase();
+    const put = (c: string) => { out += up ? c.toUpperCase() : c; };
+    if ((low === 'o' || low === 'g') && APOS.test(s[i + 1] ?? '')) { put(low === 'o' ? 'ў' : 'ғ'); i++; continue; }
+    if (low === 's' && nx === 'h') { put('ш'); i++; continue; }
+    if (low === 'c' && nx === 'h') { put('ч'); i++; continue; }
+    if (low === 'y' && (nx === 'o' || nx === 'u' || nx === 'a' || nx === 'e')) {
+      put({ o: 'ё', u: 'ю', a: 'я', e: 'е' }[nx]!); i++; continue;
+    }
+    if (low === 'e') { put(isLetter(s[i - 1] ?? '') ? 'е' : 'э'); continue; }
+    if (APOS.test(ch)) {   // tutuq belgisi: harflar orasida ъ
+      if (isLetter(s[i - 1] ?? '') && isLetter(s[i + 1] ?? '')) out += 'ъ'; else out += ch;
+      continue;
+    }
+    out += CYR[low] !== undefined ? (up ? CYR[low].toUpperCase() : CYR[low]) : ch;
+  }
+  return out;
+}
+/** {o‘rinbosar}, /buyruq, @nom, URL va bosh harfli qisqartmalar (USD, CSV) o‘zgarmaydi. */
+const KEEP = /\{[^}]*\}|(?<![\p{L}\d])[/@]\w+|https?:\/\/\S+|\b[A-Z][A-Z\d]+\b/gu;
+export function toCyrillic(text: string): string {
+  let out = '', last = 0;
+  for (const m of text.matchAll(KEEP)) {
+    out += convert(text.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + convert(text.slice(last));
+}
+
+// ---------- Lug‘at ----------
+const uz = {
+  'tab.home': 'Asosiy', 'tab.history': 'Yozuvlar', 'tab.goals': 'Maqsadlar', 'tab.stats': 'Tahlil', 'tab.settings': 'Sozlama',
+  'notice.demo': 'Demo rejim: ma’lumot faqat shu qurilmada.',
+  'notice.offline': 'Aloqa yo‘q. O‘zgarishlar qurilmada turibdi, keyin yuboriladi.',
+  'notice.auth': 'Sessiya eskirgan. Ilovani yopib, qayta oching.',
+  'notice.locked': 'Kirish yopilgan. Ilovani qayta oching.',
+  'loading': 'Yuklanmoqda…',
+  'unit.sum': 'so‘m', 'close': 'Yopish', 'save': 'Saqlash', 'delete': 'O‘chirish',
+
+  'dash.balance': 'sof qoldiq', 'dash.wallet': 'Hamyonda jami: {v}',
+  'dash.income': 'Daromad', 'dash.expense': 'Chiqim', 'dash.saving': 'Tejash', 'dash.rate': 'Tejash ko‘rsatkichi:',
+  'btn.income': '+ Daromad', 'btn.expense': '− Chiqim', 'btn.toSaving': 'Tejashga o‘tkazish',
+  'dash.baseTitle': 'Bazaviy oy bilan solishtirish',
+  'dash.baseEmpty': 'Birinchi to‘liq oydan keyin me’yor paydo bo‘ladi. Hozir sozlamalardan qo‘lda kiritish ham mumkin.',
+  'dash.norm': 'me’yor {v}',
+  'msg.good': 'Yaxshi oy! Ortig‘ining bir qismi zaxiraga borsa, sust oylar yengil o‘tadi.',
+  'msg.mid': 'Oy hali davom etyapti. Tushum bir tekis kelmasligi tabiiy.',
+  'msg.low': 'Bu oy sustroq. Bu normal holat: yostiqcha aynan shunday paytlar uchun.',
+  'dash.leftoverOf': '{m} qoldig‘i', 'dash.leftoverFree': '{v} erkin turibdi.', 'dash.sweep': 'Jamg‘armaga o‘tkazish',
+  'dash.notes': 'Eslatmalar',
+
+  'hist.list': 'Yozuvlar', 'hist.recurring': 'Doimiy', 'hist.search': 'Kategoriya, teg yoki izoh bo‘yicha qidirish',
+  'hist.none': 'Hozircha yozuv yo‘q.', 'hist.more': 'Yana ko‘rsatish',
+  'hist.confirmDelete': 'Yozuv o‘chirilsinmi? Unga bog‘liq avto-tejash ham o‘chadi.',
+  'hist.thisMonth': 'Shu oy', 'hist.recEmpty': 'Ijara, aloqa yoki kutilayotgan tushumni qo‘shing.',
+  'rec.income': 'Tushum', 'rec.bill': 'To‘lov', 'rec.day': '{d}-kun', 'rec.done': '✓ Bajarildi',
+  'rec.came': 'Keldi', 'rec.paid': 'To‘landi', 'rec.confirmRemove': '“{t}” ro‘yxatdan o‘chirilsinmi?',
+  'hist.add': '+ Qo‘shish', 'hist.recHint': '“Keldi” bosilganda tejash qoidalari avtomatik qo‘llanadi.',
+
+  'goal.cushion': 'Moliyaviy yostiqcha', 'goal.cushionSize': 'Yostiqcha hajmi (o‘zgartirish uchun yozing)',
+  'goal.withdrawFirst': 'Avval jamg‘armadagi pulni yechib oling.', 'goal.confirmDelete': '“{n}” o‘chirilsinmi?',
+  'goal.new': '+ Yangi maqsad', 'goal.transfer': 'Pul o‘tkazish yoki yechish',
+
+  'an.six': '6 oylik dinamika', 'an.cats': 'Chiqim kategoriyalari', 'an.noExpense': 'Bu oyda chiqim yozilmagan.',
+
+  'sh.amount': 'Summa', 'sh.newIncome': 'Yangi daromad', 'sh.newExpense': 'Yangi chiqim',
+  'sh.tags': 'Teglar (masalan: mijoz, uy)', 'sh.note': 'Izoh', 'sh.date': 'Sana',
+  'sh.autoSave': '{v} jamg‘armaga o‘tsin', 'sh.bonus': 'Yaxshi oy bonusi: {v}',
+  'sh.saving': 'Jamg‘arma', 'sh.out': 'Yechib olish', 'sh.goal': 'Maqsad', 'sh.tooMuch': 'Bu maqsadda {v} bor.',
+  'sh.recTitle': 'Doimiy to‘lov yoki tushum', 'sh.recName': 'Nomi (masalan: Ijara)', 'sh.category': 'Kategoriya',
+  'sh.day': 'Har oyning nechanchi kuni (1–31)', 'sh.goalTitle': 'Yangi maqsad', 'sh.goalName': 'Nomi (masalan: Noutbuk)',
+
+  'set.language': 'Til', 'set.theme': 'Mavzu',
+  'theme.auto': 'Telegram (avto)', 'theme.light': 'Yorug‘', 'theme.dark': 'Qorong‘i',
+  'theme.emerald': 'Yashil moliya', 'theme.gold': 'Tungi tilla',
+  'set.currency': 'Valyuta', 'set.rate': '1 USD necha so‘m (yangi yozuvlar uchun)', 'set.rules': 'Tejash qoidalari',
+  'set.percent': 'Har kirimdan, %', 'set.bonus': 'Bazadan ortiq qismdan (yaxshi oy), %',
+  'set.baseQ': 'Bazaviy oy qanday hisoblansin?', 'set.avg': 'O‘rtacha', 'set.min': 'Minimal', 'set.manual': 'Qo‘lda',
+  'set.norm': 'Me’yor ({c})', 'set.remind': 'Eslatmalar (bot orqali, 19:00)',
+  'set.rIncome': 'Kirimni yozish', 'set.rBills': 'Majburiy to‘lovlar', 'set.rMonth': 'Oy yakuni',
+  'set.data': 'Ma’lumotlar', 'set.csv': 'CSV eksport', 'set.json': 'JSON eksport', 'set.restore': 'JSON nusxadan tiklash',
+  'set.demo': 'Namuna ma’lumot yuklash', 'set.wipe': 'Hammasini o‘chirish',
+  'set.sent': 'Fayl bot chatiga yuborildi.', 'set.notSent': 'Yuborilmadi. Botga /start bosib, qayta urinib ko‘ring.',
+  'set.restored': 'Tiklandi.', 'set.badFile': 'Fayl mos kelmadi.',
+  'set.confirmRestore': 'Hozirgi ma’lumotlar fayldagisi bilan almashtirilsinmi?',
+  'set.confirmWipe': 'Barcha ma’lumotlar o‘chirilsinmi? Buni qaytarib bo‘lmaydi.',
+
+  'rem.overdue': 'muddati o‘tdi', 'rem.today': 'bugun', 'rem.inDays': '{n} kundan keyin',
+  'rem.bill': '{title}: {v}, {when}.',
+  'rem.noIncome': 'Bir haftadan beri kirim yozilmadi. Tushum bo‘lgan bo‘lsa, qo‘shib qo‘ying.',
+  'rem.monthLeft': 'Oy yakuni: {v} erkin qoldiq bor. Bir qismini asrab qo‘yamizmi?',
+  'rem.monthReview': 'Oy yakuni: sarhisobni ko‘rib chiqing.', 'rem.hello': 'Assalomu alaykum!',
+
+  'gate.title': 'Kirish uchun to‘lov', 'gate.intro': 'Ilovadan foydalanish uchun bir martalik to‘lovni amalga oshiring.',
+  'gate.price': 'Narxi', 'gate.card': 'Karta raqami', 'gate.holder': 'Karta egasi',
+  'gate.step1': '1. Kartaga {price} o‘tkazing.', 'gate.step2': '2. Chekni (skrinshot) botga yuboring.',
+  'gate.step3': '3. Admin tasdiqlagach, bot sizga kirish kodini yuboradi.',
+  'gate.openBot': 'Botni ochish', 'gate.copy': 'Nusxa olish', 'gate.copied': 'Nusxa olindi ✓',
+  'gate.codePh': 'Kirish kodi', 'gate.enter': 'Kodni kiritish',
+  'gate.err.invalid': 'Kod noto‘g‘ri.', 'gate.err.expired': 'Kod muddati tugagan.', 'gate.err.used': 'Kod allaqachon ishlatilgan.',
+  'gate.err.revoked': 'Kod bekor qilingan.', 'gate.err.locked': 'Urinishlar ko‘p. Birozdan keyin urinib ko‘ring.',
+  'gate.err.net': 'Aloqa xatosi. Qayta urinib ko‘ring.',
+
+  'bot.open': 'Ilovani ochish',
+  'bot.welcome': 'Assalomu alaykum! Tejash ilovasiga xush kelibsiz.\nPastdagi tugma orqali oching.',
+  'bot.welcomeLocked': 'Assalomu alaykum! Tejash ilovasidan foydalanish uchun avval /pay orqali to‘lov qiling, so‘ng kirish kodini /code bilan kiriting.',
+  'bot.help': 'Tejash: o‘zgaruvchan daromadda tejashni yuritish.\n\n/start: ilovani ochish\n/pay: to‘lov ma’lumotlari\n/code KOD: kirish kodini kiritish\n/status: holatim\n/lang: tilni tanlash\n/theme: mavzuni tanlash\n/share: do‘stlarga ulashish\n/help: yordam',
+  'bot.helpAdmin': '\n\nAdmin:\n/revoke KOD yoki ID: ruxsatni bekor qilish\n/grant ID: ruxsat berish',
+  'bot.share': 'Do‘stlaringizga shu havolani yuboring:\n{link}\n\nHar kimning ma’lumoti alohida va faqat o‘zida ko‘rinadi.',
+  'bot.shareNoLink': 'Botning havolasini @BotFather orqali bilib oling va do‘stlaringizga yuboring.',
+  'bot.pay': 'To‘lov uchun:\n\nKarta: {card}\nEgasi: {holder}\nSumma: {price}\n\nO‘tkazgach, chekni (rasm yoki fayl) shu yerga yuboring.',
+  'bot.payFree': 'Hozir to‘lov talab qilinmaydi.', 'bot.hasAccess': 'Sizda ruxsat bor ✅',
+  'bot.receiptSent': 'Chek qabul qilindi. Admin tekshirgach, kod yuboriladi.',
+  'bot.receiptPending': 'Chekingiz allaqachon tekshirilmoqda. Iltimos, kuting.',
+  'bot.receiptType': 'Chekni rasm yoki PDF fayl ko‘rinishida yuboring.',
+  'bot.receiptFail': 'Chekni hozir adminga yetkazib bo‘lmadi. Birozdan keyin qayta yuboring.',
+  'bot.approved': 'To‘lov tasdiqlandi ✅\n\nKirish kodingiz: {code}\n\nUni shu yerda /code {code} deb yuboring yoki ilovada kiriting. Kod faqat sizga tegishli va {days} kun amal qiladi.',
+  'bot.rejected': 'Chek tasdiqlanmadi ❌. To‘g‘ri chek yuborib, qayta urinib ko‘ring (/pay).',
+  'bot.codeUsage': 'Kodni shunday yuboring: /code ABCD2345', 'bot.codeOk': 'Kod qabul qilindi ✅ Endi ilovani ochishingiz mumkin.',
+  'bot.status': 'Til: {lang}\nMavzu: {theme}\nRuxsat: {access}',
+  'status.yes': 'bor ✅', 'status.no': 'yo‘q', 'status.free': 'to‘lov talab qilinmaydi', 'status.pending': 'chekingiz tekshirilmoqda ⏳',
+  'bot.langPick': 'Tilni tanlang:', 'bot.langSet': 'Til o‘zgartirildi ✅',
+  'bot.themePick': 'Mavzuni tanlang:', 'bot.themeSet': 'Mavzu o‘zgartirildi ✅ Ilovani qayta ochganda ko‘rinadi.',
+  'bot.unknown': 'Tushunmadim. /help ni bosing.',
+  'cmd.start': 'Ilovani ochish', 'cmd.pay': 'To‘lov ma’lumotlari', 'cmd.code': 'Kirish kodini kiritish',
+  'cmd.status': 'Holatim', 'cmd.lang': 'Tilni tanlash', 'cmd.theme': 'Mavzuni tanlash', 'cmd.share': 'Do‘stlarga ulashish', 'cmd.help': 'Yordam',
+
+  'admin.receipt': '🧾 Yangi chek #{id}\nFoydalanuvchi: {name}\nID: {uid}\nSumma: {price}',
+  'admin.ok': 'Kod berish (Tasdiqlash)', 'admin.no': 'Rad etish',
+  'admin.approved': '✅ #{id} tasdiqlandi, kod: {code}', 'admin.rejected': '❌ #{id} rad etildi',
+  'admin.already': 'Bu chek allaqachon ko‘rib chiqilgan.', 'admin.denied': 'Ruxsat yo‘q.',
+  'admin.revoked': 'Bekor qilindi: {n} ta.', 'admin.granted': 'Ruxsat berildi: {id}', 'admin.usage': 'Format: {cmd}',
+} as const;
+export type Key = keyof typeof uz;
+
+const ru: Record<Key, string> = {
+  'tab.home': 'Главная', 'tab.history': 'Записи', 'tab.goals': 'Цели', 'tab.stats': 'Анализ', 'tab.settings': 'Настройки',
+  'notice.demo': 'Демо-режим: данные хранятся только на этом устройстве.',
+  'notice.offline': 'Нет связи. Изменения сохранены на устройстве и отправятся позже.',
+  'notice.auth': 'Сессия устарела. Закройте и откройте приложение заново.',
+  'notice.locked': 'Доступ закрыт. Откройте приложение заново.',
+  'loading': 'Загрузка…',
+  'unit.sum': 'сум', 'close': 'Закрыть', 'save': 'Сохранить', 'delete': 'Удалить',
+
+  'dash.balance': 'чистый остаток', 'dash.wallet': 'Всего в кошельке: {v}',
+  'dash.income': 'Доход', 'dash.expense': 'Расход', 'dash.saving': 'Накопления', 'dash.rate': 'Норма сбережений:',
+  'btn.income': '+ Доход', 'btn.expense': '− Расход', 'btn.toSaving': 'Отложить в накопления',
+  'dash.baseTitle': 'Сравнение с базовым месяцем',
+  'dash.baseEmpty': 'Норма появится после первого полного месяца. Сейчас её можно задать вручную в настройках.',
+  'dash.norm': 'норма {v}',
+  'msg.good': 'Хороший месяц! Если часть излишка пойдёт в запас, слабые месяцы пройдут легче.',
+  'msg.mid': 'Месяц ещё идёт. Неровные поступления — это нормально.',
+  'msg.low': 'Этот месяц слабее. Это нормально: подушка существует именно для таких периодов.',
+  'dash.leftoverOf': 'Остаток за {m}', 'dash.leftoverFree': 'Свободно {v}.', 'dash.sweep': 'Перевести в накопления',
+  'dash.notes': 'Напоминания',
+
+  'hist.list': 'Записи', 'hist.recurring': 'Регулярные', 'hist.search': 'Поиск по категории, тегу или заметке',
+  'hist.none': 'Записей пока нет.', 'hist.more': 'Показать ещё',
+  'hist.confirmDelete': 'Удалить запись? Связанное автонакопление тоже удалится.',
+  'hist.thisMonth': 'Этот месяц', 'hist.recEmpty': 'Добавьте аренду, связь или ожидаемое поступление.',
+  'rec.income': 'Поступление', 'rec.bill': 'Платёж', 'rec.day': '{d}-е число', 'rec.done': '✓ Выполнено',
+  'rec.came': 'Пришло', 'rec.paid': 'Оплачено', 'rec.confirmRemove': 'Удалить «{t}» из списка?',
+  'hist.add': '+ Добавить', 'hist.recHint': 'После нажатия «Пришло» правила накопления применяются автоматически.',
+
+  'goal.cushion': 'Финансовая подушка', 'goal.cushionSize': 'Размер подушки (введите, чтобы изменить)',
+  'goal.withdrawFirst': 'Сначала снимите деньги с накоплений.', 'goal.confirmDelete': 'Удалить «{n}»?',
+  'goal.new': '+ Новая цель', 'goal.transfer': 'Перевести или снять',
+
+  'an.six': 'Динамика за 6 месяцев', 'an.cats': 'Категории расходов', 'an.noExpense': 'В этом месяце расходов нет.',
+
+  'sh.amount': 'Сумма', 'sh.newIncome': 'Новый доход', 'sh.newExpense': 'Новый расход',
+  'sh.tags': 'Теги (например: клиент, дом)', 'sh.note': 'Заметка', 'sh.date': 'Дата',
+  'sh.autoSave': 'Отложить {v} в накопления', 'sh.bonus': 'Бонус хорошего месяца: {v}',
+  'sh.saving': 'Накопления', 'sh.out': 'Снять', 'sh.goal': 'Цель', 'sh.tooMuch': 'В этой цели только {v}.',
+  'sh.recTitle': 'Регулярный платёж или поступление', 'sh.recName': 'Название (например: Аренда)', 'sh.category': 'Категория',
+  'sh.day': 'Какого числа каждого месяца (1–31)', 'sh.goalTitle': 'Новая цель', 'sh.goalName': 'Название (например: Ноутбук)',
+
+  'set.language': 'Язык', 'set.theme': 'Тема',
+  'theme.auto': 'Telegram (авто)', 'theme.light': 'Светлая', 'theme.dark': 'Тёмная',
+  'theme.emerald': 'Зелёные финансы', 'theme.gold': 'Ночное золото',
+  'set.currency': 'Валюта', 'set.rate': 'Сколько сумов в 1 USD (для новых записей)', 'set.rules': 'Правила накопления',
+  'set.percent': 'С каждого дохода, %', 'set.bonus': 'С превышения базы (хороший месяц), %',
+  'set.baseQ': 'Как считать базовый месяц?', 'set.avg': 'Среднее', 'set.min': 'Минимум', 'set.manual': 'Вручную',
+  'set.norm': 'Норма ({c})', 'set.remind': 'Напоминания (через бота, 19:00)',
+  'set.rIncome': 'Записать доход', 'set.rBills': 'Обязательные платежи', 'set.rMonth': 'Итоги месяца',
+  'set.data': 'Данные', 'set.csv': 'Экспорт CSV', 'set.json': 'Экспорт JSON', 'set.restore': 'Восстановить из JSON',
+  'set.demo': 'Загрузить пример данных', 'set.wipe': 'Удалить всё',
+  'set.sent': 'Файл отправлен в чат с ботом.', 'set.notSent': 'Не отправлено. Нажмите /start в боте и попробуйте снова.',
+  'set.restored': 'Восстановлено.', 'set.badFile': 'Файл не подходит.',
+  'set.confirmRestore': 'Заменить текущие данные данными из файла?',
+  'set.confirmWipe': 'Удалить все данные? Это нельзя отменить.',
+
+  'rem.overdue': 'срок прошёл', 'rem.today': 'сегодня', 'rem.inDays': 'через {n} дн.',
+  'rem.bill': '{title}: {v}, {when}.',
+  'rem.noIncome': 'Уже неделю нет записей о доходе. Если были поступления, добавьте их.',
+  'rem.monthLeft': 'Итоги месяца: свободный остаток {v}. Отложим часть?',
+  'rem.monthReview': 'Итоги месяца: посмотрите сводку.', 'rem.hello': 'Здравствуйте!',
+
+  'gate.title': 'Оплата доступа', 'gate.intro': 'Для использования приложения внесите разовый платёж.',
+  'gate.price': 'Стоимость', 'gate.card': 'Номер карты', 'gate.holder': 'Владелец карты',
+  'gate.step1': '1. Переведите {price} на карту.', 'gate.step2': '2. Отправьте боту чек (скриншот).',
+  'gate.step3': '3. После подтверждения админом бот пришлёт код доступа.',
+  'gate.openBot': 'Открыть бота', 'gate.copy': 'Копировать', 'gate.copied': 'Скопировано ✓',
+  'gate.codePh': 'Код доступа', 'gate.enter': 'Ввести код',
+  'gate.err.invalid': 'Неверный код.', 'gate.err.expired': 'Срок действия кода истёк.', 'gate.err.used': 'Код уже использован.',
+  'gate.err.revoked': 'Код отозван.', 'gate.err.locked': 'Слишком много попыток. Попробуйте позже.',
+  'gate.err.net': 'Ошибка связи. Попробуйте снова.',
+
+  'bot.open': 'Открыть приложение',
+  'bot.welcome': 'Здравствуйте! Добро пожаловать в Tejash.\nОткройте приложение кнопкой ниже.',
+  'bot.welcomeLocked': 'Здравствуйте! Чтобы пользоваться Tejash, сначала оплатите через /pay, затем введите код доступа командой /code.',
+  'bot.help': 'Tejash: учёт сбережений при нерегулярном доходе.\n\n/start: открыть приложение\n/pay: реквизиты для оплаты\n/code КОД: ввести код доступа\n/status: мой статус\n/lang: выбрать язык\n/theme: выбрать тему\n/share: поделиться с друзьями\n/help: помощь',
+  'bot.helpAdmin': '\n\nАдмин:\n/revoke КОД или ID: отозвать доступ\n/grant ID: выдать доступ',
+  'bot.share': 'Отправьте друзьям эту ссылку:\n{link}\n\nДанные каждого хранятся отдельно и видны только ему.',
+  'bot.shareNoLink': 'Узнайте ссылку на бота через @BotFather и отправьте друзьям.',
+  'bot.pay': 'Для оплаты:\n\nКарта: {card}\nВладелец: {holder}\nСумма: {price}\n\nПосле перевода отправьте сюда чек (фото или файл).',
+  'bot.payFree': 'Сейчас оплата не требуется.', 'bot.hasAccess': 'У вас уже есть доступ ✅',
+  'bot.receiptSent': 'Чек получен. Код придёт после проверки админом.',
+  'bot.receiptPending': 'Ваш чек уже на проверке. Пожалуйста, подождите.',
+  'bot.receiptType': 'Отправьте чек в виде фото или PDF-файла.',
+  'bot.receiptFail': 'Сейчас не удалось передать чек админу. Отправьте его ещё раз чуть позже.',
+  'bot.approved': 'Оплата подтверждена ✅\n\nВаш код доступа: {code}\n\nОтправьте здесь /code {code} или введите его в приложении. Код принадлежит только вам и действует {days} дн.',
+  'bot.rejected': 'Чек не подтверждён ❌. Отправьте правильный чек и попробуйте снова (/pay).',
+  'bot.codeUsage': 'Отправьте код так: /code ABCD2345', 'bot.codeOk': 'Код принят ✅ Теперь можно открыть приложение.',
+  'bot.status': 'Язык: {lang}\nТема: {theme}\nДоступ: {access}',
+  'status.yes': 'есть ✅', 'status.no': 'нет', 'status.free': 'оплата не требуется', 'status.pending': 'чек на проверке ⏳',
+  'bot.langPick': 'Выберите язык:', 'bot.langSet': 'Язык изменён ✅',
+  'bot.themePick': 'Выберите тему:', 'bot.themeSet': 'Тема изменена ✅ Она применится при следующем открытии приложения.',
+  'bot.unknown': 'Не понял. Нажмите /help.',
+  'cmd.start': 'Открыть приложение', 'cmd.pay': 'Реквизиты для оплаты', 'cmd.code': 'Ввести код доступа',
+  'cmd.status': 'Мой статус', 'cmd.lang': 'Выбрать язык', 'cmd.theme': 'Выбрать тему', 'cmd.share': 'Поделиться с друзьями', 'cmd.help': 'Помощь',
+
+  'admin.receipt': '🧾 Новый чек #{id}\nПользователь: {name}\nID: {uid}\nСумма: {price}',
+  'admin.ok': 'Выдать код (Подтвердить)', 'admin.no': 'Отклонить',
+  'admin.approved': '✅ #{id} подтверждён, код: {code}', 'admin.rejected': '❌ #{id} отклонён',
+  'admin.already': 'Этот чек уже обработан.', 'admin.denied': 'Нет доступа.',
+  'admin.revoked': 'Отозвано: {n}.', 'admin.granted': 'Доступ выдан: {id}', 'admin.usage': 'Формат: {cmd}',
+};
+
+const en: Record<Key, string> = {
+  'tab.home': 'Home', 'tab.history': 'Entries', 'tab.goals': 'Goals', 'tab.stats': 'Insights', 'tab.settings': 'Settings',
+  'notice.demo': 'Demo mode: data stays on this device only.',
+  'notice.offline': 'No connection. Changes are kept on the device and will sync later.',
+  'notice.auth': 'Session expired. Close and reopen the app.',
+  'notice.locked': 'Access is closed. Please reopen the app.',
+  'loading': 'Loading…',
+  'unit.sum': 'UZS', 'close': 'Close', 'save': 'Save', 'delete': 'Delete',
+
+  'dash.balance': 'net balance', 'dash.wallet': 'Total in wallet: {v}',
+  'dash.income': 'Income', 'dash.expense': 'Expenses', 'dash.saving': 'Savings', 'dash.rate': 'Savings rate:',
+  'btn.income': '+ Income', 'btn.expense': '− Expense', 'btn.toSaving': 'Move to savings',
+  'dash.baseTitle': 'Compared with baseline month',
+  'dash.baseEmpty': 'The baseline appears after the first full month. You can also set it manually in settings.',
+  'dash.norm': 'baseline {v}',
+  'msg.good': 'A good month! Setting aside part of the surplus makes slow months easier.',
+  'msg.mid': 'The month is still going. Uneven income is normal.',
+  'msg.low': 'A slower month. That is normal: the cushion exists for exactly these times.',
+  'dash.leftoverOf': '{m} leftover', 'dash.leftoverFree': '{v} is free.', 'dash.sweep': 'Move to savings',
+  'dash.notes': 'Reminders',
+
+  'hist.list': 'Entries', 'hist.recurring': 'Recurring', 'hist.search': 'Search by category, tag or note',
+  'hist.none': 'No entries yet.', 'hist.more': 'Show more',
+  'hist.confirmDelete': 'Delete this entry? Its auto-saving entry will be deleted too.',
+  'hist.thisMonth': 'This month', 'hist.recEmpty': 'Add rent, phone bills or expected income.',
+  'rec.income': 'Income', 'rec.bill': 'Bill', 'rec.day': 'day {d}', 'rec.done': '✓ Done',
+  'rec.came': 'Received', 'rec.paid': 'Paid', 'rec.confirmRemove': 'Remove “{t}” from the list?',
+  'hist.add': '+ Add', 'hist.recHint': 'Tapping “Received” applies your saving rules automatically.',
+
+  'goal.cushion': 'Financial cushion', 'goal.cushionSize': 'Cushion size (type to change)',
+  'goal.withdrawFirst': 'Withdraw the money from savings first.', 'goal.confirmDelete': 'Delete “{n}”?',
+  'goal.new': '+ New goal', 'goal.transfer': 'Deposit or withdraw',
+
+  'an.six': '6-month trend', 'an.cats': 'Expense categories', 'an.noExpense': 'No expenses this month.',
+
+  'sh.amount': 'Amount', 'sh.newIncome': 'New income', 'sh.newExpense': 'New expense',
+  'sh.tags': 'Tags (e.g. client, home)', 'sh.note': 'Note', 'sh.date': 'Date',
+  'sh.autoSave': 'Move {v} to savings', 'sh.bonus': 'Good-month bonus: {v}',
+  'sh.saving': 'Savings', 'sh.out': 'Withdraw', 'sh.goal': 'Goal', 'sh.tooMuch': 'This goal only has {v}.',
+  'sh.recTitle': 'Recurring bill or income', 'sh.recName': 'Name (e.g. Rent)', 'sh.category': 'Category',
+  'sh.day': 'Day of each month (1–31)', 'sh.goalTitle': 'New goal', 'sh.goalName': 'Name (e.g. Laptop)',
+
+  'set.language': 'Language', 'set.theme': 'Theme',
+  'theme.auto': 'Telegram (auto)', 'theme.light': 'Light', 'theme.dark': 'Dark',
+  'theme.emerald': 'Emerald Finance', 'theme.gold': 'Midnight Gold',
+  'set.currency': 'Currency', 'set.rate': 'UZS per 1 USD (for new entries)', 'set.rules': 'Saving rules',
+  'set.percent': 'From every income, %', 'set.bonus': 'From the amount above baseline (good month), %',
+  'set.baseQ': 'How should the baseline month be calculated?', 'set.avg': 'Average', 'set.min': 'Minimum', 'set.manual': 'Manual',
+  'set.norm': 'Baseline ({c})', 'set.remind': 'Reminders (via bot, 19:00)',
+  'set.rIncome': 'Log income', 'set.rBills': 'Required bills', 'set.rMonth': 'Month end',
+  'set.data': 'Data', 'set.csv': 'Export CSV', 'set.json': 'Export JSON', 'set.restore': 'Restore from JSON backup',
+  'set.demo': 'Load sample data', 'set.wipe': 'Delete everything',
+  'set.sent': 'The file was sent to your bot chat.', 'set.notSent': 'Not sent. Press /start in the bot and try again.',
+  'set.restored': 'Restored.', 'set.badFile': 'The file does not match.',
+  'set.confirmRestore': 'Replace current data with the file contents?',
+  'set.confirmWipe': 'Delete all data? This cannot be undone.',
+
+  'rem.overdue': 'overdue', 'rem.today': 'today', 'rem.inDays': 'in {n} days',
+  'rem.bill': '{title}: {v}, {when}.',
+  'rem.noIncome': 'No income logged for a week. If you received any, please add it.',
+  'rem.monthLeft': 'Month end: {v} is free. Set part of it aside?',
+  'rem.monthReview': 'Month end: take a look at your summary.', 'rem.hello': 'Hello!',
+
+  'gate.title': 'Payment for access', 'gate.intro': 'Make a one-time payment to use the app.',
+  'gate.price': 'Price', 'gate.card': 'Card number', 'gate.holder': 'Card holder',
+  'gate.step1': '1. Transfer {price} to the card.', 'gate.step2': '2. Send the receipt (screenshot) to the bot.',
+  'gate.step3': '3. After the admin confirms, the bot sends you an access code.',
+  'gate.openBot': 'Open bot', 'gate.copy': 'Copy', 'gate.copied': 'Copied ✓',
+  'gate.codePh': 'Access code', 'gate.enter': 'Enter code',
+  'gate.err.invalid': 'Invalid code.', 'gate.err.expired': 'This code has expired.', 'gate.err.used': 'This code was already used.',
+  'gate.err.revoked': 'This code was revoked.', 'gate.err.locked': 'Too many attempts. Try again later.',
+  'gate.err.net': 'Connection error. Please try again.',
+
+  'bot.open': 'Open app',
+  'bot.welcome': 'Hello! Welcome to Tejash.\nOpen the app with the button below.',
+  'bot.welcomeLocked': 'Hello! To use Tejash, first pay via /pay, then enter your access code with /code.',
+  'bot.help': 'Tejash: saving tracker for irregular income.\n\n/start: open the app\n/pay: payment details\n/code CODE: enter access code\n/status: my status\n/lang: choose language\n/theme: choose theme\n/share: share with friends\n/help: help',
+  'bot.helpAdmin': '\n\nAdmin:\n/revoke CODE or ID: revoke access\n/grant ID: grant access',
+  'bot.share': 'Send this link to your friends:\n{link}\n\nEveryone’s data is separate and visible only to them.',
+  'bot.shareNoLink': 'Find the bot’s link via @BotFather and send it to your friends.',
+  'bot.pay': 'To pay:\n\nCard: {card}\nHolder: {holder}\nAmount: {price}\n\nAfter the transfer, send the receipt (photo or file) here.',
+  'bot.payFree': 'No payment is required right now.', 'bot.hasAccess': 'You already have access ✅',
+  'bot.receiptSent': 'Receipt received. You will get a code once the admin checks it.',
+  'bot.receiptPending': 'Your receipt is already being checked. Please wait.',
+  'bot.receiptType': 'Please send the receipt as a photo or a PDF file.',
+  'bot.receiptFail': 'Could not deliver the receipt to the admin right now. Please send it again shortly.',
+  'bot.approved': 'Payment confirmed ✅\n\nYour access code: {code}\n\nSend /code {code} here or enter it in the app. The code belongs only to you and is valid for {days} days.',
+  'bot.rejected': 'The receipt was not accepted ❌. Send a correct receipt and try again (/pay).',
+  'bot.codeUsage': 'Send the code like this: /code ABCD2345', 'bot.codeOk': 'Code accepted ✅ You can open the app now.',
+  'bot.status': 'Language: {lang}\nTheme: {theme}\nAccess: {access}',
+  'status.yes': 'yes ✅', 'status.no': 'no', 'status.free': 'no payment required', 'status.pending': 'receipt under review ⏳',
+  'bot.langPick': 'Choose a language:', 'bot.langSet': 'Language changed ✅',
+  'bot.themePick': 'Choose a theme:', 'bot.themeSet': 'Theme changed ✅ It applies the next time you open the app.',
+  'bot.unknown': 'I did not understand. Press /help.',
+  'cmd.start': 'Open the app', 'cmd.pay': 'Payment details', 'cmd.code': 'Enter access code',
+  'cmd.status': 'My status', 'cmd.lang': 'Choose language', 'cmd.theme': 'Choose theme', 'cmd.share': 'Share with friends', 'cmd.help': 'Help',
+
+  'admin.receipt': '🧾 New receipt #{id}\nUser: {name}\nID: {uid}\nAmount: {price}',
+  'admin.ok': 'Give code (Approve)', 'admin.no': 'Reject',
+  'admin.approved': '✅ #{id} approved, code: {code}', 'admin.rejected': '❌ #{id} rejected',
+  'admin.already': 'This receipt was already handled.', 'admin.denied': 'No permission.',
+  'admin.revoked': 'Revoked: {n}.', 'admin.granted': 'Access granted: {id}', 'admin.usage': 'Format: {cmd}',
+};
+
+const cyrCache = new Map<Key, string>();
+export function t(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
+  let text: string;
+  if (lang === 'ru') text = ru[key];
+  else if (lang === 'en') text = en[key];
+  else if (lang === 'uz-cyrl') {
+    let c = cyrCache.get(key);
+    if (c === undefined) { c = toCyrillic(uz[key]); cyrCache.set(key, c); }
+    text = c;
+  } else text = uz[key];
+  text ??= key;
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : text;
+}
+export const unitSum = (lang: Lang) => t(lang, 'unit.sum');
+
+// ---------- Oylar, kategoriyalar ----------
+const MONTHS: Record<'uz' | 'ru' | 'en', string[]> = {
+  uz: ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'],
+  ru: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+export function monthLabel(month: string, lang: Lang) {
+  const i = Number(month.slice(5)) - 1;
+  const name = lang === 'ru' ? MONTHS.ru[i] : lang === 'en' ? MONTHS.en[i] : lang === 'uz-cyrl' ? toCyrillic(MONTHS.uz[i]) : MONTHS.uz[i];
+  return `${name} ${month.slice(0, 4)}`;
+}
+
+/** Ma’lumotda kategoriya doim o‘zbekcha (lotin) saqlanadi; faqat ko‘rsatishda tarjima qilinadi. */
+const CATS: Record<string, { ru: string; en: string }> = {
+  'Oziq-ovqat': { ru: 'Продукты', en: 'Food' }, 'Transport': { ru: 'Транспорт', en: 'Transport' },
+  'Ijara': { ru: 'Аренда', en: 'Rent' }, 'Kommunal': { ru: 'Коммунальные', en: 'Utilities' },
+  'Aloqa': { ru: 'Связь', en: 'Phone & internet' }, 'Sog‘liq': { ru: 'Здоровье', en: 'Health' },
+  'Ta’lim': { ru: 'Образование', en: 'Education' }, 'Kiyim': { ru: 'Одежда', en: 'Clothing' },
+  'Dam olish': { ru: 'Отдых', en: 'Leisure' }, 'Qarz': { ru: 'Долг', en: 'Debt' }, 'Boshqa': { ru: 'Другое', en: 'Other' },
+  'Maosh': { ru: 'Зарплата', en: 'Salary' }, 'Loyiha': { ru: 'Проект', en: 'Project' }, 'Bonus': { ru: 'Бонус', en: 'Bonus' },
+  'Savdo': { ru: 'Торговля', en: 'Sales' }, 'Sovg‘a': { ru: 'Подарок', en: 'Gift' },
+  'Avto-tejash': { ru: 'Автонакопление', en: 'Auto-saving' }, 'Oy qoldig‘i': { ru: 'Остаток месяца', en: 'Month leftover' },
+  'Qo‘lda': { ru: 'Вручную', en: 'Manual' }, 'Jamg‘armadan': { ru: 'Из накоплений', en: 'From savings' },
+};
+export function catLabel(lang: Lang, name: string) {
+  const c = CATS[name];
+  if (!c) return name;
+  return lang === 'ru' ? c.ru : lang === 'en' ? c.en : lang === 'uz-cyrl' ? toCyrillic(name) : name;
+}
+export const catKnown = (name: string) => name in CATS;
+/** Standart "Moliyaviy yostiqcha" maqsadi nomini tilga moslaydi, foydalanuvchi yozgan nomlarga tegmaydi. */
+export const goalName = (lang: Lang, g: { name: string; emergency: boolean }) =>
+  g.emergency && g.name === 'Moliyaviy yostiqcha' ? t(lang, 'goal.cushion') : g.name;

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 
+/* Mavzular: barcha ranglar CSS o‘zgaruvchilar orqali. "auto" — Telegram mavzusiga moslashadi. */
 :root {
   --bg: var(--tg-theme-secondary-bg-color, #f2f3f5);
   --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
@@ -7,6 +8,8 @@
   --hint: var(--tg-theme-hint-color, #7c828d);
   --accent: var(--tg-theme-button-color, #2f7cf6);
   --on-accent: var(--tg-theme-button-text-color, #ffffff);
+  --income: #3b82f6; --expense: #f97316; --saving: #10b981;
+  color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,6 +19,22 @@
     --hint: var(--tg-theme-hint-color, #8b919d);
   }
 }
+:root[data-theme='light'] {
+  --bg: #f2f3f5; --card: #ffffff; --text: #16181d; --hint: #6b717c; --accent: #2f7cf6; --on-accent: #ffffff;
+  --income: #3b82f6; --expense: #f97316; --saving: #10b981; color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #0f1115; --card: #1a1d23; --text: #eef0f4; --hint: #8b919d; --accent: #4c94ff; --on-accent: #ffffff;
+  --income: #60a5fa; --expense: #fb923c; --saving: #34d399; color-scheme: dark;
+}
+:root[data-theme='emerald'] {
+  --bg: #e7f5ee; --card: #ffffff; --text: #0f2a1d; --hint: #55806b; --accent: #0f9d6b; --on-accent: #ffffff;
+  --income: #0e9aa7; --expense: #e08a0b; --saving: #16a34a; color-scheme: light;
+}
+:root[data-theme='gold'] {
+  --bg: #0a0d16; --card: #141a2b; --text: #f4ecd4; --hint: #a39a7e; --accent: #d4af37; --on-accent: #1a1405;
+  --income: #7cc4f0; --expense: #f0955a; --saving: #5fd38d; color-scheme: dark;
+}
 @theme inline {
   --color-bg: var(--bg);
   --color-card: var(--card);
@@ -23,9 +42,9 @@
   --color-hint: var(--hint);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
-  --color-income: #3b82f6;
-  --color-expense: #f97316;
-  --color-saving: #10b981;
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-saving: var(--saving);
 }
 body { @apply bg-bg text-text antialiased; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; }
 button { @apply cursor-pointer transition active:scale-[0.97] disabled:opacity-40; }

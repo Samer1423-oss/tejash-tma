@@ -27,6 +27,7 @@ export function openDb(path: string, keyHex: string) {
   const row = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Row | undefined;
 
   return {
+    sqlite: db,   // profil, to‘lov va kodlar jadvallari (access.ts) shu bazada
     get(id: number) {
       const r = row(id);
       return r ? { state: open(id, r.data), rev: r.rev } : { state: null, rev: 0 };

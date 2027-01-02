@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { useI18n } from './prefs.ts';
 import { tap, tg, inTelegram } from './telegram.ts';
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) =>
@@ -27,6 +28,7 @@ export const Progress = ({ value }: { value: number }) =>
   </div>;
 
 export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!inTelegram) return;
     tg?.BackButton?.show(); tg?.BackButton?.onClick(onClose);
@@ -37,7 +39,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
       className="sheet max-h-[92dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <button type="button" aria-label="Yopish" onClick={onClose} className="size-11 rounded-full bg-bg text-xl">×</button>
+        <button type="button" aria-label={t('close')} onClick={onClose} className="size-11 rounded-full bg-bg text-xl">×</button>
       </div>
       {children}
     </div>

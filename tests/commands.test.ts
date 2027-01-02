@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createAccess, loadGate } from '../server/access.ts';
+import { commandList, handleUpdate, type Ctx, type TgUpdate } from '../server/commands.ts';
+
+const ADMIN = 1, USER = 100, OTHER = 200;
+function setup(paywall = true) {
+  const calls: { method: string; body: any }[] = [];
+  let failCopy = false;
+  const ctx: Ctx = {
+    call: async (method, body) => { calls.push({ method, body }); return { ok: !(failCopy && method === 'copyMessage') }; },
+    access: createAccess(new DatabaseSync(':memory:'), { ttlDays: 7 }),
+    gate: paywall ? loadGate({ CARD_NUMBER: '8600123412341234', CARD_HOLDER: 'Test Admin', PRICE_UZS: '50000', ADMIN_TG_ID: String(ADMIN) }) : null,
+    url: 'https://app.example', username: 'tejash_bot', ttlDays: 7,
+  };
+  let n = 0;
+  const msg = (from: number, extra: object, code = 'uz') => handleUpdate(ctx, { update_id: ++n, message: { message_id: n, chat: { id: from, type: 'private' }, from: { id: from, first_name: 'Ali', username: 'ali', language_code: code }, ...extra } } as TgUpdate);
+  const press = (from: number, data: string) => handleUpdate(ctx, { update_id: ++n, callback_query: { id: 'q' + n, from: { id: from }, data, message: { message_id: 77, chat: { id: from } } } });
+  const sent = (to: number, from = 0) => calls.slice(from).filter(c => c.method === 'sendMessage' && c.body.chat_id === to).map(c => c.body as { text: string; reply_markup?: any });
+  return { ctx, calls, msg, press, sent, failCopy: (v: boolean) => { failCopy = v; } };
+}
+
+test('/start: ruxsat yo‘q bo‘lsa to‘lov haqida, ilova tugmasi bilan', async () => {
+  const { msg, sent } = setup();
+  await msg(USER, { text: '/start' });
+  const [m] = sent(USER);
+  assert.match(m.text, /\/pay/);
+  assert.equal(m.reply_markup.inline_keyboard[0][0].web_app.url, 'https://app.example');
+});
+
+test('to‘lov o‘chiq bo‘lsa /start oddiy salom, /pay “talab qilinmaydi”', async () => {
+  const { msg, sent } = setup(false);
+  await msg(USER, { text: '/start' }); await msg(USER, { text: '/pay' });
+  assert.match(sent(USER)[0].text, /xush kelibsiz/);
+  assert.match(sent(USER)[1].text, /talab qilinmaydi/);
+});
+
+test('/lang: tanlov saqlanadi va keyingi javoblar shu tilda', async () => {
+  const { msg, press, sent, calls, ctx } = setup();
+  await msg(USER, { text: '/lang' });
+  const kb = sent(USER)[0].reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+  assert.deepEqual(kb, ['lang:uz', 'lang:uz-cyrl', 'lang:ru', 'lang:en']);
+  await press(USER, 'lang:ru');
+  assert.equal(ctx.access.profile(USER).lang, 'ru');
+  assert.ok(calls.some(c => c.method === 'editMessageText' && /Язык изменён/.test(c.body.text)));
+  await msg(USER, { text: '/help' });
+  assert.match(sent(USER).at(-1)!.text, /учёт сбережений/);
+  await press(USER, 'lang:uz-cyrl');
+  await msg(USER, { text: '/help' });
+  assert.match(sent(USER).at(-1)!.text, /Тежаш/);
+  await press(USER, 'lang:xx');
+  assert.equal(ctx.access.profile(USER).lang, 'uz-cyrl');
+});
+
+test('/theme: mavzu saqlanadi, noto‘g‘ri qiymat rad etiladi', async () => {
+  const { msg, press, ctx } = setup();
+  await msg(USER, { text: '/theme' });
+  await press(USER, 'theme:gold');
+  assert.equal(ctx.access.profile(USER).theme, 'gold');
+  await press(USER, 'theme:pink');
+  assert.equal(ctx.access.profile(USER).theme, 'gold');
+});
+
+test('chek → admin tugmalari → tasdiq → kod → ilova ochiladi', async () => {
+  const { msg, press, sent, calls, ctx } = setup();
+  await msg(USER, { photo: [{}] });
+  const copy = calls.find(c => c.method === 'copyMessage')!;
+  assert.equal(copy.body.chat_id, ADMIN);
+  const btns = copy.body.reply_markup.inline_keyboard[0];
+  assert.deepEqual(btns.map((b: any) => b.callback_data), ['pay:ok:1', 'pay:no:1']);
+  assert.match(copy.body.caption, /ID: 100/);
+  assert.match(sent(USER).at(-1)!.text, /Chek qabul qilindi/);
+  await msg(USER, { photo: [{}] });                                  // ikkinchi chek: qayta yuborilmaydi
+  assert.equal(calls.filter(c => c.method === 'copyMessage').length, 1);
+  assert.match(sent(USER).at(-1)!.text, /tekshirilmoqda/);
+
+  await press(USER, 'pay:ok:1');                                    // oddiy foydalanuvchi tasdiqlay olmaydi
+  assert.equal(ctx.access.hasAccess(USER), false);
+  assert.equal(calls.filter(c => c.method === 'sendMessage' && /Kirish kodingiz/.test(c.body.text)).length, 0);
+
+  await press(ADMIN, 'pay:ok:1');
+  const approved = sent(USER).at(-1)!;
+  const code = /kodingiz: ([A-Z2-9]{8})/.exec(approved.text)![1];
+  assert.ok(approved.reply_markup.inline_keyboard[0][0].web_app);
+  await press(ADMIN, 'pay:ok:1');                                   // ikkinchi bosish kod bermaydi
+  assert.equal(calls.filter(c => c.method === 'sendMessage' && /Kirish kodingiz/.test(c.body.text)).length, 1);
+
+  await msg(OTHER, { text: `/code ${code}` });                     // boshqa odam ishlata olmaydi
+  assert.match(sent(OTHER).at(-1)!.text, /noto‘g‘ri/);
+  assert.equal(ctx.access.hasAccess(OTHER), false);
+  await msg(USER, { text: code.toLowerCase() });                    // /code siz ham ishlaydi
+  assert.match(sent(USER).at(-1)!.text, /Kod qabul qilindi/);
+  assert.equal(ctx.access.hasAccess(USER), true);
+  await msg(USER, { text: '/status' });
+  assert.match(sent(USER).at(-1)!.text, /Ruxsat: bor/);
+});
+
+test('chek rad etilsa kod berilmaydi; admin botga yetib bormasa chek osilib qolmaydi', async () => {
+  const { msg, press, sent, ctx, failCopy } = setup();
+  failCopy(true);
+  await msg(USER, { photo: [{}] });
+  assert.match(sent(USER).at(-1)!.text, /yetkazib bo‘lmadi/);
+  assert.equal(ctx.access.pendingPayment(USER), null);
+  failCopy(false);
+  await msg(USER, { photo: [{}] });
+  await press(ADMIN, 'pay:no:2');
+  assert.match(sent(USER).at(-1)!.text, /tasdiqlanmadi/);
+  assert.equal(ctx.access.hasAccess(USER), false);
+  await msg(USER, { document: { mime_type: 'application/zip' } });
+  assert.match(sent(USER).at(-1)!.text, /rasm yoki PDF/);
+});
+
+test('/revoke va /grant faqat admin uchun', async () => {
+  const { msg, sent, ctx } = setup();
+  await msg(USER, { text: `/grant ${OTHER}` });
+  assert.equal(ctx.access.hasAccess(OTHER), false);
+  await msg(ADMIN, { text: `/grant ${OTHER}` });
+  assert.equal(ctx.access.hasAccess(OTHER), true);
+  await msg(ADMIN, { text: `/revoke ${OTHER}` });
+  assert.equal(ctx.access.hasAccess(OTHER), false);
+  assert.match(sent(ADMIN).at(-1)!.text, /Bekor qilindi: 1/);
+});
+
+test('buyruqlar ro‘yxati tilga va to‘lov holatiga qarab', () => {
+  assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
+  assert.ok(!commandList('en', false).some(c => c.command === 'pay'));
+  assert.equal(commandList('en', true)[0].description, 'Open the app');
+});

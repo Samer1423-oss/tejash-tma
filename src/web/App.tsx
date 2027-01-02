@@ -1,25 +1,62 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { isLang, isTheme } from '../shared/i18n.ts';
+import { Gate, type GateInfo } from './Gate.tsx';
+import { getPrefs, setPrefs, useI18n } from './prefs.ts';
 import { EntrySheet, type SheetKind } from './sheets.tsx';
 import { Analytics } from './screens/Analytics.tsx';
 import { Dashboard } from './screens/Dashboard.tsx';
 import { Goals } from './screens/Goals.tsx';
 import { History } from './screens/History.tsx';
 import { Settings } from './screens/Settings.tsx';
-import { useStore } from './store.ts';
+import { api, serverMode, useStore } from './store.ts';
 import { tap } from './telegram.ts';
 
-const tabs = [['home', '⌂', 'Asosiy'], ['history', '≡', 'Yozuvlar'], ['goals', '◎', 'Maqsadlar'], ['stats', '▥', 'Tahlil'], ['settings', '⚙', 'Sozlama']] as const;
+const tabs = [['home', '⌂'], ['history', '≡'], ['goals', '◎'], ['stats', '▥'], ['settings', '⚙']] as const;
 type Tab = (typeof tabs)[number][0];
-const notices = { demo: 'Demo rejim: ma’lumot faqat shu brauzerda.', offline: 'Aloqa yo‘q. O‘zgarishlar qurilmada turibdi, keyin yuboriladi.',
-  auth: 'Sessiya eskirgan. Ilovani yopib, qayta oching.', saved: '', saving: '' };
+
+type Access = { status: 'loading' | 'open' | 'locked' | 'auth'; gate: GateInfo | null };
+type Profile = { lang: string | null; theme: string | null; access: boolean; gate: GateInfo | null };
+
+/** Server rejimida ruxsat va til/mavzuni serverdan oladi. Serversiz rejimda doim ochiq. */
+function useAccess() {
+  const [access, setAccess] = useState<Access>({ status: serverMode ? 'loading' : 'open', gate: null });
+  const refresh = useCallback(async () => {
+    if (!serverMode) return;
+    try {
+      const res = await api('profile');
+      if (res.status === 401) { setAccess({ status: 'auth', gate: null }); return; }
+      if (!res.ok) throw new Error();
+      const p = await res.json() as Profile;
+      const local = getPrefs();
+      setPrefs({ ...(isLang(p.lang) ? { lang: p.lang } : {}), ...(isTheme(p.theme) ? { theme: p.theme } : {}) }, false);
+      if (!p.lang || !p.theme) {   // server hali bilmasa: qurilmadagi tanlovni yuboramiz (bot shu tilda yozadi)
+        void api('profile', 'PUT', { ...(p.lang ? {} : { lang: local.lang }), ...(p.theme ? {} : { theme: local.theme }) }).catch(() => {});
+      }
+      setAccess({ status: p.access ? 'open' : 'locked', gate: p.gate });
+    } catch { setAccess({ status: 'open', gate: null }); }   // oflayn: server baribir har so‘rovda tekshiradi
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  return { ...access, refresh };
+}
 
 export function App() {
+  const access = useAccess();
+  const { t } = useI18n();
+  if (access.status === 'loading') return <p className="p-8 text-center text-hint">{t('loading')}</p>;
+  if (access.status === 'auth') return <p className="p-8 text-center text-hint">{t('notice.auth')}</p>;
+  if (access.status === 'locked' && access.gate) return <Gate gate={access.gate} onGranted={() => void access.refresh()} />;
+  return <Main />;
+}
+
+function Main() {
+  const { t } = useI18n();
   const { state, status, mutate } = useStore();
   const [tab, setTab] = useState<Tab>('home');
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  const notices = { demo: t('notice.demo'), offline: t('notice.offline'), auth: t('notice.auth'), locked: t('notice.locked'), saved: '', saving: '' };
 
-  if (!state) return <p className="p-8 text-center text-hint">{status === 'auth' ? notices.auth : 'Yuklanmoqda…'}</p>;
+  if (!state) return <p className="p-8 text-center text-hint">{status === 'auth' || status === 'locked' ? notices[status] : t('loading')}</p>;
   const props = { state, mutate, open: setSheet };
 
   return <>
@@ -33,9 +70,9 @@ export function App() {
     </main>
     <nav className="fixed inset-x-0 bottom-0 z-10 bg-card pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-md">
-        {tabs.map(([id, icon, label]) => <button type="button" key={id} onClick={() => { tap(); setTab(id); window.scrollTo(0, 0); }} aria-current={tab === id}
+        {tabs.map(([id, icon]) => <button type="button" key={id} onClick={() => { tap(); setTab(id); window.scrollTo(0, 0); }} aria-current={tab === id}
           className={`flex min-h-16 flex-1 flex-col items-center justify-center text-[11px] ${tab === id ? 'text-accent' : 'text-hint'}`}>
-          <span className="text-xl leading-6">{icon}</span>{label}</button>)}
+          <span className="text-xl leading-6">{icon}</span>{t(`tab.${id}`)}</button>)}
       </div>
     </nav>
     {sheet && <EntrySheet key={sheet} kind={sheet} state={state} mutate={mutate} onClose={close} />}

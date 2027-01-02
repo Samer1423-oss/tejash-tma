@@ -1,0 +1,175 @@
+import { LANG_IDS, LANG_NAMES, THEME_IDS, isLang, isTheme, langFromTelegram, t, unitSum, type Key, type Lang } from '../src/shared/i18n.ts';
+import { normalizeCode, type Access, type Gate } from './access.ts';
+
+/** Telegram API chaqiruvi. Haqiqiy ishda fetch, testda soxta. */
+export type Call = (method: string, body: unknown) => Promise<{ ok: boolean; result?: unknown }>;
+export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number }
+
+export interface TgUser { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }
+export interface TgMessage {
+  message_id: number; chat: { id: number; type: string }; from?: TgUser;
+  text?: string; photo?: unknown[]; document?: { mime_type?: string };
+}
+export interface TgCallback { id: string; from: TgUser; data?: string; message?: { message_id: number; chat: { id: number } } }
+export interface TgUpdate { update_id: number; message?: TgMessage; callback_query?: TgCallback }
+
+/** BotFather menyusidagi buyruqlar ro‘yxati (to‘lov o‘chiq bo‘lsa /pay va /code ko‘rsatilmaydi). */
+export function commandList(lang: Lang, paywall: boolean) {
+  const all = ['start', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help'] as const;
+  return all.filter(c => paywall || (c !== 'pay' && c !== 'code'))
+    .map(c => ({ command: c, description: t(lang, `cmd.${c}` as Key) }));
+}
+
+const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const priceText = (g: Gate, lang: Lang) => `${spaced(g.price)} ${unitSum(lang)}`;
+const fullName = (u: TgUser) => [u.first_name, u.last_name].filter(Boolean).join(' ') + (u.username ? ` @${u.username}` : '');
+
+const isAdmin = (ctx: Ctx, id: number) => ctx.gate?.adminId === id;
+const allowed = (ctx: Ctx, id: number) => !ctx.gate || isAdmin(ctx, id) || ctx.access.hasAccess(id);
+const langOf = (ctx: Ctx, id: number, code?: string): Lang => ctx.access.profile(id).lang ?? langFromTelegram(code);
+
+const send = (ctx: Ctx, chatId: number, text: string, extra: object = {}) =>
+  ctx.call('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true, ...extra });
+const openApp = (ctx: Ctx, lang: Lang) => ({ reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.open'), web_app: { url: ctx.url } }]] } });
+
+export async function handleUpdate(ctx: Ctx, update: TgUpdate): Promise<void> {
+  if (update.callback_query) return handleCallback(ctx, update.callback_query);
+  if (update.message) return handleMessage(ctx, update.message);
+}
+
+async function handleMessage(ctx: Ctx, m: TgMessage) {
+  const from = m.from;
+  if (!from || m.chat.type !== 'private') return;
+  const lang = langOf(ctx, from.id, from.language_code);
+  if (!ctx.access.profile(from.id).lang) ctx.access.setProfile(from.id, { lang });   // bot va ilova bir xil tilda bo‘lsin
+  const chat = m.chat.id;
+  const text = (m.text ?? '').trim();
+
+  if (text.startsWith('/')) {
+    const [head, ...rest] = text.split(/\s+/);
+    return command(ctx, chat, from, lang, head.slice(1).split('@')[0].toLowerCase(), rest.join(' '));
+  }
+  if (m.photo || m.document) return receipt(ctx, m, from, lang);
+  // Kodni /code siz yozib yuborish ham ishlaydi
+  if (ctx.gate && !allowed(ctx, from.id) && /^[A-Za-z0-9\s-]{8,14}$/.test(text) && normalizeCode(text).length === 8) {
+    return command(ctx, chat, from, lang, 'code', text);
+  }
+  return command(ctx, chat, from, lang, 'start', '');
+}
+
+async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: string, arg: string) {
+  const ok = allowed(ctx, from.id);
+  switch (cmd) {
+    case 'start':
+      await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked'), openApp(ctx, lang)); return;
+    case 'help':
+      await send(ctx, chat, t(lang, 'bot.help') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : '')); return;
+    case 'share':
+      await send(ctx, chat, ctx.username ? t(lang, 'bot.share', { link: `https://t.me/${ctx.username}` }) : t(lang, 'bot.shareNoLink')); return;
+    case 'pay': {
+      if (!ctx.gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
+      if (ok) { await send(ctx, chat, t(lang, 'bot.hasAccess')); return; }
+      await send(ctx, chat, t(lang, 'bot.pay', { card: ctx.gate.card, holder: ctx.gate.holder || '—', price: priceText(ctx.gate, lang) })); return;
+    }
+    case 'code': {
+      if (!ctx.gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
+      if (!arg.trim()) { await send(ctx, chat, t(lang, 'bot.codeUsage')); return; }
+      if (ok) { await send(ctx, chat, t(lang, 'bot.hasAccess'), openApp(ctx, lang)); return; }
+      const r = ctx.access.redeem(from.id, arg);
+      if (r === 'ok') await send(ctx, chat, t(lang, 'bot.codeOk'), openApp(ctx, lang));
+      else await send(ctx, chat, t(lang, `gate.err.${r}` as Key));
+      return;
+    }
+    case 'status': {
+      const p = ctx.access.profile(from.id);
+      const access = !ctx.gate ? 'status.free' : ok ? 'status.yes' : ctx.access.pendingPayment(from.id) ? 'status.pending' : 'status.no';
+      await send(ctx, chat, t(lang, 'bot.status', { lang: LANG_NAMES[lang], theme: t(lang, `theme.${p.theme ?? 'auto'}` as Key), access: t(lang, access) })); return;
+    }
+    case 'lang': {
+      const rows = [[LANG_IDS[0], LANG_IDS[1]], [LANG_IDS[2], LANG_IDS[3]]].map(r => r.map(id => ({ text: LANG_NAMES[id], callback_data: `lang:${id}` })));
+      await send(ctx, chat, t(lang, 'bot.langPick'), { reply_markup: { inline_keyboard: rows } }); return;
+    }
+    case 'theme': {
+      const btn = (id: (typeof THEME_IDS)[number]) => ({ text: t(lang, `theme.${id}` as Key), callback_data: `theme:${id}` });
+      await send(ctx, chat, t(lang, 'bot.themePick'), { reply_markup: { inline_keyboard: [[btn('auto')], [btn('light'), btn('dark')], [btn('emerald'), btn('gold')]] } }); return;
+    }
+    case 'revoke': case 'grant': {
+      if (!isAdmin(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.unknown')); return; }
+      if (!arg.trim() || (cmd === 'grant' && !/^\d+$/.test(arg.trim()))) { await send(ctx, chat, t(lang, 'admin.usage', { cmd: cmd === 'grant' ? '/grant 123456789' : '/revoke KOD | ID' })); return; }
+      if (cmd === 'grant') { ctx.access.grant(Number(arg.trim())); await send(ctx, chat, t(lang, 'admin.granted', { id: arg.trim() })); }
+      else await send(ctx, chat, t(lang, 'admin.revoked', { n: ctx.access.revoke(arg.trim()) }));
+      return;
+    }
+    default:
+      await send(ctx, chat, t(lang, 'bot.unknown'));
+  }
+}
+
+/** Foydalanuvchi chek yubordi: adminga nusxa + "Tasdiqlash / Rad etish" tugmalari. */
+async function receipt(ctx: Ctx, m: TgMessage, from: TgUser, lang: Lang) {
+  const chat = m.chat.id, gate = ctx.gate;
+  if (!gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
+  if (allowed(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.hasAccess')); return; }
+  if (m.document && !/^(image\/|application\/pdf)/.test(m.document.mime_type ?? '')) { await send(ctx, chat, t(lang, 'bot.receiptType')); return; }
+  if (ctx.access.pendingPayment(from.id)) { await send(ctx, chat, t(lang, 'bot.receiptPending')); return; }
+
+  const id = ctx.access.createPayment(from.id);
+  const al = langOf(ctx, gate.adminId);
+  const res = await ctx.call('copyMessage', {
+    chat_id: gate.adminId, from_chat_id: chat, message_id: m.message_id,
+    caption: t(al, 'admin.receipt', { id, name: fullName(from) || String(from.id), uid: from.id, price: priceText(gate, al) }),
+    reply_markup: { inline_keyboard: [[
+      { text: t(al, 'admin.ok'), callback_data: `pay:ok:${id}` },
+      { text: t(al, 'admin.no'), callback_data: `pay:no:${id}` },
+    ]] },
+  }).catch(() => ({ ok: false }));
+  if (!res.ok) {   // admin botni boshlamagan yoki xato: chek "osilib" qolmasin
+    ctx.access.deletePayment(id);
+    await send(ctx, chat, t(lang, 'bot.receiptFail'));
+    return;
+  }
+  await send(ctx, chat, t(lang, 'bot.receiptSent'));
+}
+
+async function handleCallback(ctx: Ctx, q: TgCallback) {
+  const data = q.data ?? '', from = q.from, msg = q.message;
+  const lang = langOf(ctx, from.id, from.language_code);
+  const answer = (text?: string) => ctx.call('answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) });
+  const edit = (text: string) => msg && ctx.call('editMessageText', { chat_id: msg.chat.id, message_id: msg.message_id, text });
+
+  if (data.startsWith('lang:')) {
+    const v = data.slice(5);
+    if (!isLang(v)) { await answer(); return; }
+    ctx.access.setProfile(from.id, { lang: v });
+    await answer(); await edit(t(v, 'bot.langSet')); return;
+  }
+  if (data.startsWith('theme:')) {
+    const v = data.slice(6);
+    if (!isTheme(v)) { await answer(); return; }
+    ctx.access.setProfile(from.id, { theme: v });
+    await answer(); await edit(t(lang, 'bot.themeSet')); return;
+  }
+  const pay = /^pay:(ok|no):(\d+)$/.exec(data);
+  if (pay) {
+    const gate = ctx.gate;
+    if (!gate || from.id !== gate.adminId) { await answer(t(lang, 'admin.denied')); return; }
+    const id = Number(pay[2]);
+    const mark = (text: string) => msg && ctx.call('editMessageReplyMarkup', {
+      chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [[{ text, callback_data: 'noop' }]] },
+    });
+    if (pay[1] === 'ok') {
+      const r = ctx.access.approvePayment(id);
+      if (!r) { await answer(t(lang, 'admin.already')); return; }
+      const ul = langOf(ctx, r.userId);
+      await send(ctx, r.userId, t(ul, 'bot.approved', { code: r.code, days: ctx.ttlDays }), openApp(ctx, ul)).catch(() => undefined);
+      await mark(t(lang, 'admin.approved', { id, code: r.code }));
+    } else {
+      const userId = ctx.access.rejectPayment(id);
+      if (userId === null) { await answer(t(lang, 'admin.already')); return; }
+      await send(ctx, userId, t(langOf(ctx, userId), 'bot.rejected')).catch(() => undefined);
+      await mark(t(lang, 'admin.rejected', { id }));
+    }
+    await answer(); return;
+  }
+  await answer();   // noop va boshqalar
+}

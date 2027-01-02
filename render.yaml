@@ -19,3 +19,12 @@ services:
         generateValue: true  # avtomatik maxfiy kalit; uni o'chirmang/almashtirmang
       - key: DB_PATH
         value: /var/data/tejash.db
+      # To'lov (ixtiyoriy): uchalasi ham to'ldirilsa yoqiladi. Render paneli → Environment da kiriting.
+      - key: CARD_NUMBER
+        sync: false
+      - key: CARD_HOLDER
+        sync: false
+      - key: PRICE_UZS
+        sync: false
+      - key: ADMIN_TG_ID
+        sync: false

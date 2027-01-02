@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import * as L from '../shared/logic.ts';
+import { catLabel, goalName, unitSum } from '../shared/i18n.ts';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type Currency, type State, type TxType } from '../shared/types.ts';
+import { useI18n } from './prefs.ts';
 import type { Mutate } from './store.ts';
 import { success } from './telegram.ts';
 import { Button, Field, Segmented, Sheet } from './ui.tsx';
@@ -8,11 +10,15 @@ import { Button, Field, Segmented, Sheet } from './ui.tsx';
 export type SheetKind = TxType | 'recurring' | 'goal';
 type Props = { kind: SheetKind; state: State; mutate: Mutate; onClose(): void };
 
-const CurrencyPick = ({ value, onChange }: { value: Currency; onChange(c: Currency): void }) =>
-  <Segmented value={value} onChange={onChange} options={[['UZS', 'so‘m'], ['USD', 'USD']]} />;
-const AmountInput = ({ value, onChange }: { value: string; onChange(v: string): void }) =>
-  <input autoFocus inputMode="decimal" placeholder="0" aria-label="Summa" value={value}
+const CurrencyPick = ({ value, onChange }: { value: Currency; onChange(c: Currency): void }) => {
+  const { lang } = useI18n();
+  return <Segmented value={value} onChange={onChange} options={[['UZS', unitSum(lang)], ['USD', 'USD']]} />;
+};
+const AmountInput = ({ value, onChange }: { value: string; onChange(v: string): void }) => {
+  const { t } = useI18n();
+  return <input autoFocus inputMode="decimal" placeholder="0" aria-label={t('sh.amount')} value={value}
     onChange={e => onChange(e.target.value)} className="!min-h-16 text-center !text-3xl font-semibold" />;
+};
 
 export function EntrySheet(props: Props) {
   if (props.kind === 'saving') return <SavingForm {...props} />;
@@ -22,6 +28,7 @@ export function EntrySheet(props: Props) {
 }
 
 function TxForm({ kind, state, mutate, onClose }: Props) {
+  const { t, lang } = useI18n();
   const type = kind as 'income' | 'expense';
   const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const [amount, setAmount] = useState('');
@@ -40,26 +47,27 @@ function TxForm({ kind, state, mutate, onClose }: Props) {
       tags: tags.split(/[,\s#]+/).filter(Boolean).slice(0, 10), note: note.trim().slice(0, 200) }, auto));
     success(); onClose();
   };
-  return <Sheet title={type === 'income' ? 'Yangi daromad' : 'Yangi chiqim'} onClose={onClose}>
+  return <Sheet title={type === 'income' ? t('sh.newIncome') : t('sh.newExpense')} onClose={onClose}>
     <AmountInput value={amount} onChange={setAmount} />
     <CurrencyPick value={currency} onChange={setCurrency} />
     <div className="flex flex-wrap gap-2">
       {categories.map(c => <button type="button" key={c} onClick={() => setCategory(c)} aria-pressed={c === category}
-        className={`min-h-11 rounded-full px-4 text-sm ${c === category ? 'bg-accent text-on-accent' : 'bg-bg'}`}>{c}</button>)}
+        className={`min-h-11 rounded-full px-4 text-sm ${c === category ? 'bg-accent text-on-accent' : 'bg-bg'}`}>{catLabel(lang, c)}</button>)}
     </div>
-    <input placeholder="Teglar (masalan: mijoz, uy)" value={tags} onChange={e => setTags(e.target.value)} />
-    <input placeholder="Izoh" value={note} maxLength={200} onChange={e => setNote(e.target.value)} />
-    <input type="date" aria-label="Sana" value={date} max={L.today()} onChange={e => setDate(e.target.value || L.today())} />
+    <input placeholder={t('sh.tags')} value={tags} onChange={e => setTags(e.target.value)} />
+    <input placeholder={t('sh.note')} value={note} maxLength={200} onChange={e => setNote(e.target.value)} />
+    <input type="date" aria-label={t('sh.date')} value={date} max={L.today()} onChange={e => setDate(e.target.value || L.today())} />
     {plan && plan.total > 0 && <label className="flex items-center gap-3 rounded-xl bg-saving/10 p-3 text-sm">
       <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} className="!min-h-0 !w-5 size-5 accent-saving" />
-      <span><b>{L.money(plan.total, currency)}</b> jamg‘armaga o‘tsin
-        {plan.bonus > 0 && <span className="block text-hint">Yaxshi oy bonusi: {L.money(plan.bonus, currency)}</span>}</span>
+      <span><b>{t('sh.autoSave', { v: L.money(plan.total, currency, lang) })}</b>
+        {plan.bonus > 0 && <span className="block text-hint">{t('sh.bonus', { v: L.money(plan.bonus, currency, lang) })}</span>}</span>
     </label>}
-    <Button className="w-full" disabled={!minor} onClick={save}>Saqlash</Button>
+    <Button className="w-full" disabled={!minor} onClick={save}>{t('save')}</Button>
   </Sheet>;
 }
 
 function SavingForm({ state, mutate, onClose }: Props) {
+  const { t, lang } = useI18n();
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<Currency>(state.settings.currency);
@@ -74,18 +82,19 @@ function SavingForm({ state, mutate, onClose }: Props) {
       category: direction === 'in' ? 'Qo‘lda' : 'Jamg‘armadan', tags: [], note: '', goalId }));
     success(); onClose();
   };
-  return <Sheet title="Jamg‘arma" onClose={onClose}>
-    <Segmented value={direction} onChange={setDirection} options={[['in', 'Tejashga o‘tkazish'], ['out', 'Yechib olish']]} />
+  return <Sheet title={t('sh.saving')} onClose={onClose}>
+    <Segmented value={direction} onChange={setDirection} options={[['in', t('btn.toSaving')], ['out', t('sh.out')]]} />
     <AmountInput value={amount} onChange={setAmount} />
     <CurrencyPick value={currency} onChange={setCurrency} />
-    <Field label="Maqsad"><select value={goalId} onChange={e => setGoalId(e.target.value)}>
-      {state.goals.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>
-    {tooMuch && <p className="text-sm text-expense">Bu maqsadda {L.money(available, currency)} bor.</p>}
-    <Button className="w-full" disabled={!minor || !goal || tooMuch} onClick={save}>Saqlash</Button>
+    <Field label={t('sh.goal')}><select value={goalId} onChange={e => setGoalId(e.target.value)}>
+      {state.goals.map(g => <option key={g.id} value={g.id}>{goalName(lang, g)}</option>)}</select></Field>
+    {tooMuch && <p className="text-sm text-expense">{t('sh.tooMuch', { v: L.money(available, currency, lang) })}</p>}
+    <Button className="w-full" disabled={!minor || !goal || tooMuch} onClick={save}>{t('save')}</Button>
   </Sheet>;
 }
 
 function RecurringForm({ state, mutate, onClose }: Props) {
+  const { t, lang } = useI18n();
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -100,19 +109,20 @@ function RecurringForm({ state, mutate, onClose }: Props) {
       { id, type, title: title.trim(), amount: minor, currency, category, day: d }] }));
     success(); onClose();
   };
-  return <Sheet title="Doimiy to‘lov yoki tushum" onClose={onClose}>
-    <Segmented value={type} onChange={v => { setType(v); setCategory('Boshqa'); }} options={[['expense', 'To‘lov'], ['income', 'Tushum']]} />
-    <input placeholder="Nomi (masalan: Ijara)" maxLength={60} value={title} onChange={e => setTitle(e.target.value)} />
+  return <Sheet title={t('sh.recTitle')} onClose={onClose}>
+    <Segmented value={type} onChange={v => { setType(v); setCategory('Boshqa'); }} options={[['expense', t('rec.bill')], ['income', t('rec.income')]]} />
+    <input placeholder={t('sh.recName')} maxLength={60} value={title} onChange={e => setTitle(e.target.value)} />
     <AmountInput value={amount} onChange={setAmount} />
     <CurrencyPick value={currency} onChange={setCurrency} />
-    <Field label="Kategoriya"><select value={category} onChange={e => setCategory(e.target.value)}>
-      {categories.map(c => <option key={c}>{c}</option>)}</select></Field>
-    <Field label="Har oyning nechanchi kuni (1–31)"><input inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} /></Field>
-    <Button className="w-full" disabled={!title.trim() || !minor || !Number.isInteger(d) || d < 1 || d > 31} onClick={save}>Saqlash</Button>
+    <Field label={t('sh.category')}><select value={category} onChange={e => setCategory(e.target.value)}>
+      {categories.map(c => <option key={c} value={c}>{catLabel(lang, c)}</option>)}</select></Field>
+    <Field label={t('sh.day')}><input inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} /></Field>
+    <Button className="w-full" disabled={!title.trim() || !minor || !Number.isInteger(d) || d < 1 || d > 31} onClick={save}>{t('save')}</Button>
   </Sheet>;
 }
 
 function GoalForm({ state, mutate, onClose }: Props) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
   const [currency, setCurrency] = useState<Currency>(state.settings.currency);
@@ -122,10 +132,10 @@ function GoalForm({ state, mutate, onClose }: Props) {
     mutate(s => ({ ...s, goals: [...s.goals.filter(g => g.id !== id), { id, name: name.trim(), target: minor, currency, emergency: false }] }));
     success(); onClose();
   };
-  return <Sheet title="Yangi maqsad" onClose={onClose}>
-    <input placeholder="Nomi (masalan: Noutbuk)" maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+  return <Sheet title={t('sh.goalTitle')} onClose={onClose}>
+    <input placeholder={t('sh.goalName')} maxLength={60} value={name} onChange={e => setName(e.target.value)} />
     <AmountInput value={target} onChange={setTarget} />
     <CurrencyPick value={currency} onChange={setCurrency} />
-    <Button className="w-full" disabled={!name.trim() || !minor} onClick={save}>Saqlash</Button>
+    <Button className="w-full" disabled={!name.trim() || !minor} onClick={save}>{t('save')}</Button>
   </Sheet>;
 }

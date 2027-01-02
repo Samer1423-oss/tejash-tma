@@ -1,3 +1,4 @@
+import { DEFAULT_LANG, t, unitSum, type Lang } from './i18n.ts';
 import type { Currency, Recurring, State, Tx } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -21,13 +22,21 @@ export function convert(amount: number, from: Currency, to: Currency, rate: numb
   return Math.round(from === 'USD' ? amount * rate : amount / rate);
 }
 const inBase = (s: State, t: Tx) => convert(t.amount, t.currency, s.settings.currency, t.rate);
-export function money(minor: number, currency: Currency) {
+function fmt(minor: number, currency: Currency) {
   const value = minor / 100;
   const digits = currency === 'USD' && minor % 100 !== 0 ? 2 : 0;
   const [int, frac] = Math.abs(value).toFixed(digits).split('.');
   const text = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (frac ? '.' + frac : '');
-  const sign = value < 0 && /[1-9]/.test(text) ? '−' : '';
-  return currency === 'USD' ? `${sign}$${text}` : `${sign}${text} so‘m`;
+  return { text, sign: value < 0 && /[1-9]/.test(text) ? '−' : '' };
+}
+export function money(minor: number, currency: Currency, lang: Lang = DEFAULT_LANG) {
+  const { text, sign } = fmt(minor, currency);
+  return currency === 'USD' ? `${sign}$${text}` : `${sign}${text} ${unitSum(lang)}`;
+}
+/** Birliksiz yozuv (kartochkalar uchun): 1 250 000 yoki $12. */
+export function moneyShort(minor: number, currency: Currency) {
+  const { text, sign } = fmt(minor, currency);
+  return currency === 'USD' ? `${sign}$${text}` : `${sign}${text}`;
 }
 export function parseAmount(input: string): number {
   const n = Number(input.replace(/\s/g, '').replace(',', '.'));
@@ -144,7 +153,7 @@ export function confirmRecurring(s: State, r: Recurring, month: string, now: str
 }
 
 // ---------- Yumshoq eslatmalar (ilova va bot uchun bir xil) ----------
-export function reminders(s: State, now: string): string[] {
+export function reminders(s: State, now: string, lang: Lang = DEFAULT_LANG): string[] {
   const out: string[] = [];
   const month = monthOf(now);
   const day = Number(now.slice(8));
@@ -152,19 +161,19 @@ export function reminders(s: State, now: string): string[] {
   if (remindBills) {
     for (const r of schedule(s, month, now)) {
       if (r.done || r.type !== 'expense' || r.inDays > 3) continue;
-      const when = r.inDays < 0 ? 'muddati o‘tdi' : r.inDays === 0 ? 'bugun' : `${r.inDays} kundan keyin`;
-      out.push(`${r.title}: ${money(r.amount, r.currency)}, ${when}.`);
+      const when = r.inDays < 0 ? t(lang, 'rem.overdue') : r.inDays === 0 ? t(lang, 'rem.today') : t(lang, 'rem.inDays', { n: r.inDays });
+      out.push(t(lang, 'rem.bill', { title: r.title, v: money(r.amount, r.currency, lang), when }));
     }
   }
   if (remindIncome) {
     const last = s.txs.filter(t => t.type === 'income').map(t => t.date).sort().at(-1);
-    if (last && daysBetween(last, now) >= 7) out.push('Bir haftadan beri kirim yozilmadi. Tushum bo‘lgan bo‘lsa, qo‘shib qo‘ying.');
+    if (last && daysBetween(last, now) >= 7) out.push(t(lang, 'rem.noIncome'));
   }
   if (remindMonth) {
     const target = day <= 3 ? shiftMonth(month, -1) : day >= daysIn(month) - 1 ? month : null;
     if (target && s.txs.some(t => monthOf(t.date) === target)) {
       const left = leftoverFor(s, target);
-      out.push(left ? `Oy yakuni: ${money(left, currency)} erkin qoldiq bor. Bir qismini asrab qo‘yamizmi?` : 'Oy yakuni: sarhisobni ko‘rib chiqing.');
+      out.push(left ? t(lang, 'rem.monthLeft', { v: money(left, currency, lang) }) : t(lang, 'rem.monthReview'));
     }
   }
   return out;

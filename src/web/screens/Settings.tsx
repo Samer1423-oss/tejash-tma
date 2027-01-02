@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import * as L from '../../shared/logic.ts';
+import { unitSum } from '../../shared/i18n.ts';
 import { exportFile } from '../../shared/export.ts';
 import { stateSchema } from '../../shared/schema.ts';
 import { emptyState, type Settings as S, type State } from '../../shared/types.ts';
 import { demoState } from '../demo.ts';
-import { api, type Mutate } from '../store.ts';
-import { confirmAction, inTelegram, tg } from '../telegram.ts';
+import { LanguagePicker, ThemePicker } from '../PrefsPicker.tsx';
+import { useI18n } from '../prefs.ts';
+import { api, serverMode, type Mutate } from '../store.ts';
+import { confirmAction, tg } from '../telegram.ts';
 import { Button, Card, Field, Segmented, Title } from '../ui.tsx';
 
 function NumberField({ label, value, onSave, max = 1e12 }: { label: string; value: number; onSave(n: number): void; max?: number }) {
@@ -16,15 +19,16 @@ function NumberField({ label, value, onSave, max = 1e12 }: { label: string; valu
 }
 
 export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
+  const { t, lang } = useI18n();
   const [info, setInfo] = useState('');
   const s = state.settings;
   const set = (patch: Partial<S>) => mutate(st => ({ ...st, settings: { ...st.settings, ...patch } }));
 
   async function download(format: 'csv' | 'json') {
-    if (inTelegram) {   // Telegram ichida fayl bot orqali chatga yuboriladi
+    if (serverMode) {   // Telegram ichida fayl bot orqali chatga yuboriladi
       tg?.requestWriteAccess?.();
       const res = await api('export', 'POST', { format }).catch(() => null);
-      setInfo(res?.ok ? 'Fayl bot chatiga yuborildi.' : 'Yuborilmadi. Botga /start bosib, qayta urinib ko‘ring.');
+      setInfo(res?.ok ? t('set.sent') : t('set.notSent'));
       return;
     }
     const f = exportFile(state, format);
@@ -36,47 +40,55 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
     if (!file) return;
     try {
       const data = stateSchema.parse(JSON.parse(await file.text())) as State;
-      if (await confirmAction('Hozirgi ma’lumotlar fayldagisi bilan almashtirilsinmi?')) { mutate(() => data); setInfo('Tiklandi.'); }
-    } catch { setInfo('Fayl mos kelmadi.'); }
+      if (await confirmAction(t('set.confirmRestore'))) { mutate(() => data); setInfo(t('set.restored')); }
+    } catch { setInfo(t('set.badFile')); }
   }
 
   return <>
     <Card className="space-y-3">
-      <Title>Valyuta</Title>
-      <Segmented value={s.currency} options={[['UZS', 'so‘m'], ['USD', 'USD']]} onChange={currency => {
-        if (currency !== s.currency) set({ currency, manualBaseline: L.convert(s.manualBaseline, s.currency, currency, s.rate) });
-      }} />
-      <NumberField label="1 USD necha so‘m (yangi yozuvlar uchun)" value={s.rate} onSave={rate => rate > 0 && set({ rate })} />
+      <Title>{t('set.language')}</Title>
+      <LanguagePicker />
     </Card>
     <Card className="space-y-3">
-      <Title>Tejash qoidalari</Title>
-      <NumberField label="Har kirimdan, %" value={s.percent} max={100} onSave={percent => set({ percent })} />
-      <NumberField label="Bazadan ortiq qismdan (yaxshi oy), %" value={s.bonusShare} max={100} onSave={bonusShare => set({ bonusShare })} />
-      <p className="text-sm text-hint">Bazaviy oy qanday hisoblansin?</p>
+      <Title>{t('set.theme')}</Title>
+      <ThemePicker />
+    </Card>
+    <Card className="space-y-3">
+      <Title>{t('set.currency')}</Title>
+      <Segmented value={s.currency} options={[['UZS', unitSum(lang)], ['USD', 'USD']]} onChange={currency => {
+        if (currency !== s.currency) set({ currency, manualBaseline: L.convert(s.manualBaseline, s.currency, currency, s.rate) });
+      }} />
+      <NumberField label={t('set.rate')} value={s.rate} onSave={rate => rate > 0 && set({ rate })} />
+    </Card>
+    <Card className="space-y-3">
+      <Title>{t('set.rules')}</Title>
+      <NumberField label={t('set.percent')} value={s.percent} max={100} onSave={percent => set({ percent })} />
+      <NumberField label={t('set.bonus')} value={s.bonusShare} max={100} onSave={bonusShare => set({ bonusShare })} />
+      <p className="text-sm text-hint">{t('set.baseQ')}</p>
       <Segmented value={s.baselineMode} onChange={baselineMode => set({ baselineMode })}
-        options={[['average', 'O‘rtacha'], ['minimal', 'Minimal'], ['manual', 'Qo‘lda']]} />
-      {s.baselineMode === 'manual' && <NumberField label={`Me’yor (${s.currency})`} value={s.manualBaseline / 100}
+        options={[['average', t('set.avg')], ['minimal', t('set.min')], ['manual', t('set.manual')]]} />
+      {s.baselineMode === 'manual' && <NumberField label={t('set.norm', { c: s.currency })} value={s.manualBaseline / 100}
         onSave={n => set({ manualBaseline: Math.round(n * 100) })} />}
     </Card>
     <Card className="space-y-2">
-      <Title>Eslatmalar (bot orqali, 19:00)</Title>
-      {([['remindIncome', 'Kirimni yozish'], ['remindBills', 'Majburiy to‘lovlar'], ['remindMonth', 'Oy yakuni']] as const).map(([key, label]) =>
+      <Title>{t('set.remind')}</Title>
+      {([['remindIncome', t('set.rIncome')], ['remindBills', t('set.rBills')], ['remindMonth', t('set.rMonth')]] as const).map(([key, label]) =>
         <label key={key} className="flex min-h-11 items-center justify-between">{label}
           <input type="checkbox" checked={s[key]} className="!w-6 !min-h-0 size-6 accent-saving"
-            onChange={e => { set({ [key]: e.target.checked }); if (e.target.checked && inTelegram) tg?.requestWriteAccess?.(); }} /></label>)}
+            onChange={e => { set({ [key]: e.target.checked }); if (e.target.checked && serverMode) tg?.requestWriteAccess?.(); }} /></label>)}
     </Card>
     <Card className="space-y-2">
-      <Title>Ma’lumotlar</Title>
+      <Title>{t('set.data')}</Title>
       <div className="grid grid-cols-2 gap-2">
-        <Button kind="soft" onClick={() => download('csv')}>CSV eksport</Button>
-        <Button kind="soft" onClick={() => download('json')}>JSON eksport</Button>
+        <Button kind="soft" onClick={() => download('csv')}>{t('set.csv')}</Button>
+        <Button kind="soft" onClick={() => download('json')}>{t('set.json')}</Button>
       </div>
-      <Field label="JSON nusxadan tiklash"><input type="file" accept="application/json,.json" className="py-3 !text-sm"
+      <Field label={t('set.restore')}><input type="file" accept="application/json,.json" className="py-3 !text-sm"
         onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></Field>
-      {!inTelegram && <Button kind="soft" className="w-full" onClick={() => mutate(() => demoState())}>Namuna ma’lumot yuklash</Button>}
+      {!serverMode && <Button kind="soft" className="w-full" onClick={() => mutate(() => demoState())}>{t('set.demo')}</Button>}
       <Button kind="soft" className="w-full !text-expense" onClick={async () => {
-        if (await confirmAction('Barcha ma’lumotlar o‘chirilsinmi? Buni qaytarib bo‘lmaydi.')) mutate(() => emptyState());
-      }}>Hammasini o‘chirish</Button>
+        if (await confirmAction(t('set.confirmWipe'))) mutate(() => emptyState());
+      }}>{t('set.wipe')}</Button>
       {info && <p role="status" className="text-sm">{info}</p>}
     </Card>
   </>;
