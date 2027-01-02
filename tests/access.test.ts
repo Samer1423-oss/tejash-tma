@@ -13,7 +13,10 @@ test('loadGate: hammasi berilsa yoqiladi, aks holda o‘chiq', () => {
   assert.equal(loadGate({}), null);
   assert.equal(loadGate({ CARD_NUMBER: '8600123412341234', PRICE_UZS: '50000' }), null);   // ADMIN_TG_ID yo‘q
   const g = loadGate({ CARD_NUMBER: '8600123412341234', CARD_HOLDER: 'A B', PRICE_UZS: '50000', ADMIN_TG_ID: '42' })!;
-  assert.deepEqual(g, { price: 50000, card: '8600 1234 1234 1234', holder: 'A B', adminId: 42 });
+  assert.deepEqual(g, { price: 50000, card: '8600 1234 1234 1234', holder: 'A B', adminId: 42, adminUsername: '' });
+  const byName = loadGate({ CARD_NUMBER: '8600123412341234', PRICE_UZS: '10000', ADMIN_USERNAME: '@Some_Admin' })!;
+  assert.deepEqual([byName.adminId, byName.adminUsername], [0, 'some_admin']);
+  assert.equal(loadGate({ CARD_NUMBER: '8600123412341234', PRICE_UZS: '10000', ADMIN_USERNAME: 'x y' }), null);
 });
 
 test('profil: til va mavzu qisman yangilanadi, noto‘g‘ri qiymat e’tiborga olinmaydi', () => {
@@ -87,4 +90,11 @@ test('ko‘p noto‘g‘ri urinishdan keyin vaqtincha bloklanadi', () => {
   assert.equal(access.redeem(9, code), 'locked');
   clock.now += 61 * 60_000;
   assert.equal(access.redeem(9, code), 'ok');
+});
+
+test('sozlamalar jadvali: saqlanadi va yangilanadi', () => {
+  const { access } = setup();
+  assert.equal(access.getSetting('admin_id'), null);
+  access.setSetting('admin_id', '5'); access.setSetting('admin_id', '6');
+  assert.equal(access.getSetting('admin_id'), '6');
 });

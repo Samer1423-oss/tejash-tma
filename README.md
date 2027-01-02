@@ -4,9 +4,9 @@
 - **4 til:** o‘zbek (lotin), o‘zbek (kirill, avtomatik transliteratsiya), rus, ingliz. Botda `/lang`, ilovada Sozlama. Tanlov qurilmada (localStorage) va serverda (`profiles` jadvali) saqlanadi. Yangi til uchun `src/shared/i18n.ts`.
 - **Mavzular:** Telegram (avto), Yorug‘, Qorong‘i, Yashil moliya, Tungi tilla. Botda `/theme`, ilovada Sozlama. Ranglar `src/web/index.css` dagi CSS o‘zgaruvchilari.
 - **Bot buyruqlari:** `/start /pay /code /status /lang /theme /share /help`. Admin uchun `/revoke KOD|ID`, `/grant ID`.
-- **To‘lov va kirish kodi (ixtiyoriy):** `CARD_NUMBER`, `PRICE_UZS`, `ADMIN_TG_ID` (va `CARD_HOLDER`) berilsa yoqiladi.
+- **To‘lov va kirish kodi (ixtiyoriy):** `CARD_NUMBER`, `PRICE_UZS` va admin (`ADMIN_USERNAME` yoki `ADMIN_TG_ID`) berilsa yoqiladi; `CARD_HOLDER` ixtiyoriy. `ADMIN_USERNAME` berilsa, admin botga birinchi `/start` bosganda ID avtomatik bog‘lanadi va bazada saqlanadi.
   1. Foydalanuvchi `/pay` orqali karta va narxni ko‘radi, chekni (rasm yoki PDF) botga yuboradi.
-  2. Bot chekni adminga “Kod berish (Tasdiqlash)” va “Rad etish” tugmalari bilan yuboradi. Admin avval botga `/start` bosgan bo‘lishi kerak.
+  2. Bot chekni adminga “Kod berish (Tasdiqlash)” va “Rad etish” tugmalari bilan yuboradi. Admin avval botga `/start` bosgan bo‘lishi kerak (yuqoridagi `ADMIN_USERNAME` holatida shu bilan bog‘lanadi).
   3. Tasdiqlansa 8 belgili kod yaratiladi va foydalanuvchiga yuboriladi. Kod faqat shu foydalanuvchining Telegram ID’siga bog‘langan, bir marta ishlaydi, `CODE_TTL_DAYS` kundan keyin eskiradi. Holatlari: unused, used, expired, revoked.
   4. Foydalanuvchi kodni `/code KOD` yoki ilovadagi “To‘lov va kod kiritish” ekranida kiritadi. Ruxsatsiz foydalanuvchining ma’lumot API’lari 403 qaytaradi.
   Eslatmalar faqat ruxsati borlarga yuboriladi. Ruxsatni olish: `/revoke KOD` yoki `/revoke ID`.

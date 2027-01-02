@@ -162,7 +162,7 @@ const uz = {
   'admin.ok': 'Kod berish (Tasdiqlash)', 'admin.no': 'Rad etish',
   'admin.approved': '✅ #{id} tasdiqlandi, kod: {code}', 'admin.rejected': '❌ #{id} rad etildi',
   'admin.already': 'Bu chek allaqachon ko‘rib chiqilgan.', 'admin.denied': 'Ruxsat yo‘q.',
-  'admin.revoked': 'Bekor qilindi: {n} ta.', 'admin.granted': 'Ruxsat berildi: {id}', 'admin.usage': 'Format: {cmd}',
+  'admin.revoked': 'Bekor qilindi: {n} ta.', 'admin.granted': 'Ruxsat berildi: {id}', 'admin.bound': 'Siz admin sifatida ulandingiz. Cheklar shu yerga keladi.', 'admin.usage': 'Format: {cmd}',
 } as const;
 export type Key = keyof typeof uz;
 
@@ -267,7 +267,7 @@ const ru: Record<Key, string> = {
   'admin.ok': 'Выдать код (Подтвердить)', 'admin.no': 'Отклонить',
   'admin.approved': '✅ #{id} подтверждён, код: {code}', 'admin.rejected': '❌ #{id} отклонён',
   'admin.already': 'Этот чек уже обработан.', 'admin.denied': 'Нет доступа.',
-  'admin.revoked': 'Отозвано: {n}.', 'admin.granted': 'Доступ выдан: {id}', 'admin.usage': 'Формат: {cmd}',
+  'admin.revoked': 'Отозвано: {n}.', 'admin.granted': 'Доступ выдан: {id}', 'admin.bound': 'Вы подключены как админ. Чеки будут приходить сюда.', 'admin.usage': 'Формат: {cmd}',
 };
 
 const en: Record<Key, string> = {
@@ -371,7 +371,7 @@ const en: Record<Key, string> = {
   'admin.ok': 'Give code (Approve)', 'admin.no': 'Reject',
   'admin.approved': '✅ #{id} approved, code: {code}', 'admin.rejected': '❌ #{id} rejected',
   'admin.already': 'This receipt was already handled.', 'admin.denied': 'No permission.',
-  'admin.revoked': 'Revoked: {n}.', 'admin.granted': 'Access granted: {id}', 'admin.usage': 'Format: {cmd}',
+  'admin.revoked': 'Revoked: {n}.', 'admin.granted': 'Access granted: {id}', 'admin.bound': 'You are connected as admin. Receipts will arrive here.', 'admin.usage': 'Format: {cmd}',
 };
 
 const cyrCache = new Map<Key, string>();

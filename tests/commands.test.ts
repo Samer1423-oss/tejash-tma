@@ -5,17 +5,17 @@ import { createAccess, loadGate } from '../server/access.ts';
 import { commandList, handleUpdate, type Ctx, type TgUpdate } from '../server/commands.ts';
 
 const ADMIN = 1, USER = 100, OTHER = 200;
-function setup(paywall = true) {
+function setup(paywall = true, byUsername = false) {
   const calls: { method: string; body: any }[] = [];
   let failCopy = false;
   const ctx: Ctx = {
     call: async (method, body) => { calls.push({ method, body }); return { ok: !(failCopy && method === 'copyMessage') }; },
     access: createAccess(new DatabaseSync(':memory:'), { ttlDays: 7 }),
-    gate: paywall ? loadGate({ CARD_NUMBER: '8600123412341234', CARD_HOLDER: 'Test Admin', PRICE_UZS: '50000', ADMIN_TG_ID: String(ADMIN) }) : null,
+    gate: paywall ? loadGate({ CARD_NUMBER: '8600123412341234', CARD_HOLDER: 'Test Admin', PRICE_UZS: '50000', ...(byUsername ? { ADMIN_USERNAME: '@Boss_Admin' } : { ADMIN_TG_ID: String(ADMIN) }) }) : null,
     url: 'https://app.example', username: 'tejash_bot', ttlDays: 7,
   };
   let n = 0;
-  const msg = (from: number, extra: object, code = 'uz') => handleUpdate(ctx, { update_id: ++n, message: { message_id: n, chat: { id: from, type: 'private' }, from: { id: from, first_name: 'Ali', username: 'ali', language_code: code }, ...extra } } as TgUpdate);
+  const msg = (from: number, extra: object, code = 'uz', username = 'ali') => handleUpdate(ctx, { update_id: ++n, message: { message_id: n, chat: { id: from, type: 'private' }, from: { id: from, first_name: 'Ali', username, language_code: code }, ...extra } } as TgUpdate);
   const press = (from: number, data: string) => handleUpdate(ctx, { update_id: ++n, callback_query: { id: 'q' + n, from: { id: from }, data, message: { message_id: 77, chat: { id: from } } } });
   const sent = (to: number, from = 0) => calls.slice(from).filter(c => c.method === 'sendMessage' && c.body.chat_id === to).map(c => c.body as { text: string; reply_markup?: any });
   return { ctx, calls, msg, press, sent, failCopy: (v: boolean) => { failCopy = v; } };
@@ -126,4 +126,24 @@ test('buyruqlar ro‘yxati tilga va to‘lov holatiga qarab', () => {
   assert.deepEqual(commandList('ru', true).map(c => c.command), ['start', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help']);
   assert.ok(!commandList('en', false).some(c => c.command === 'pay'));
   assert.equal(commandList('en', true)[0].description, 'Open the app');
+});
+
+test('ADMIN_USERNAME: admin birinchi /start da bog‘lanadi; oldin chek yuborib bo‘lmaydi; begona username bog‘lanmaydi', async () => {
+  const { msg, press, sent, calls, ctx } = setup(true, true);
+  assert.equal(ctx.gate!.adminId, 0);
+  await msg(USER, { photo: [{}] });                                  // admin hali yo‘q
+  assert.match(sent(USER).at(-1)!.text, /yetkazib bo‘lmadi/);
+  assert.equal(ctx.access.pendingPayment(USER), null);
+  await msg(OTHER, { text: '/start' }, 'uz', 'not_boss');
+  assert.equal(ctx.gate!.adminId, 0);
+  await msg(ADMIN, { text: '/start' }, 'uz', 'boss_admin');          // katta-kichik harf farq qilmaydi
+  assert.equal(ctx.gate!.adminId, ADMIN);
+  assert.equal(ctx.access.getSetting('admin_id'), String(ADMIN));
+  assert.match(sent(ADMIN)[0].text, /admin sifatida ulandingiz/);
+  await msg(OTHER, { text: '/start' }, 'uz', 'boss_admin');          // keyin boshqa odam bu nomni olsa ham admin o‘zgarmaydi
+  assert.equal(ctx.gate!.adminId, ADMIN);
+  await msg(USER, { photo: [{}] });
+  assert.equal(calls.find(c => c.method === 'copyMessage')!.body.chat_id, ADMIN);
+  await press(ADMIN, 'pay:ok:1');
+  assert.match(sent(USER).at(-1)!.text, /Kirish kodingiz/);
 });

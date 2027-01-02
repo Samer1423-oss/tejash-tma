@@ -18,6 +18,8 @@ const ttlDays = Math.max(1, Number(CODE_TTL_DAYS) || 7);
 
 const db = openDb(DB_PATH, key);
 const access = createAccess(db.sqlite, { ttlDays });
+if (gate && !gate.adminId) gate.adminId = Number(access.getSetting('admin_id')) || 0;   // ADMIN_USERNAME oldin bog‘langan bo‘lsa
+if (gate && !gate.adminId) console.log(`Admin hali aniqlanmagan: @${gate.adminUsername} botga /start bosishi kerak`);
 let username: string | null = null;
 const app = createApp(db, BOT_TOKEN, { gate, access, username: () => username });
 app.get('/healthz', (_req, res) => { res.type('text').send('ok'); });

@@ -14,14 +14,19 @@ export interface SqliteLike {
 export type CodeStatus = 'unused' | 'used' | 'expired' | 'revoked';
 export type RedeemResult = 'ok' | 'invalid' | 'expired' | 'used' | 'revoked' | 'locked';
 
-/** Pullik kirish sozlamasi. Hammasi berilmasa (CARD_NUMBER, PRICE_UZS, ADMIN_TG_ID) to‘lov o‘chiq, ilova hammaga ochiq. */
-export interface Gate { price: number; card: string; holder: string; adminId: number }
+/** Pullik kirish sozlamasi. Karta, narx va admin (ADMIN_TG_ID yoki ADMIN_USERNAME) berilsa yoqiladi, aks holda ilova hammaga ochiq. */
+export interface Gate { price: number; card: string; holder: string; adminId: number; adminUsername: string }
 export function loadGate(env: Record<string, string | undefined>): Gate | null {
-  const price = Number(env.PRICE_UZS), adminId = Number(env.ADMIN_TG_ID);
+  const price = Number(env.PRICE_UZS);
   const card = (env.CARD_NUMBER ?? '').trim();
-  if (!card || !Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(adminId) || adminId <= 0) return null;
+  const idNum = Number(env.ADMIN_TG_ID);
+  const adminId = Number.isSafeInteger(idNum) && idNum > 0 ? idNum : 0;   // 0: hali aniqlanmagan
+  const adminUsername = (env.ADMIN_USERNAME ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (!card || !Number.isFinite(price) || price <= 0) return null;
+  if (!adminId && !/^[a-z0-9_]{4,32}$/.test(adminUsername)) return null;
   const digits = card.replace(/\s/g, '');
-  return { price: Math.round(price), card: /^\d{12,19}$/.test(digits) ? digits.replace(/(.{4})/g, '$1 ').trim() : card, holder: (env.CARD_HOLDER ?? '').trim(), adminId };
+  return { price: Math.round(price), card: /^\d{12,19}$/.test(digits) ? digits.replace(/(.{4})/g, '$1 ').trim() : card,
+    holder: (env.CARD_HOLDER ?? '').trim(), adminId, adminUsername };
 }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 0/O, 1/I chalkashmasin
@@ -37,6 +42,7 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
     CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, lang TEXT, theme TEXT, access INTEGER NOT NULL DEFAULT 0, granted_at INTEGER);
     CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER);
     CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, payment_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS codes_user ON codes (user_id);
     CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id, status);
   `);
@@ -63,6 +69,8 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
       db.prepare('UPDATE profiles SET lang = COALESCE(?, lang), theme = COALESCE(?, theme) WHERE id = ?').run(patch.lang ?? null, patch.theme ?? null, id);
     },
     hasAccess: (id: number) => profileRow(id)?.access === 1,
+    getSetting(key: string): string | null { return (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null; },
+    setSetting(key: string, value: string) { db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value); },
     grant,
 
     // ----- To‘lov cheklari -----

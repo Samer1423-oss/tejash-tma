@@ -43,6 +43,13 @@ async function handleMessage(ctx: Ctx, m: TgMessage) {
   const lang = langOf(ctx, from.id, from.language_code);
   if (!ctx.access.profile(from.id).lang) ctx.access.setProfile(from.id, { lang });   // bot va ilova bir xil tilda bo‘lsin
   const chat = m.chat.id;
+  // ADMIN_USERNAME berilgan bo‘lsa: shu username egasi botga birinchi yozganda admin ID bir marta bog‘lanadi va saqlanadi
+  const g = ctx.gate;
+  if (g && !g.adminId && g.adminUsername && from.username?.toLowerCase() === g.adminUsername) {
+    g.adminId = from.id;
+    ctx.access.setSetting('admin_id', String(from.id));
+    await send(ctx, chat, t(lang, 'admin.bound'));
+  }
   const text = (m.text ?? '').trim();
 
   if (text.startsWith('/')) {
@@ -110,6 +117,7 @@ async function receipt(ctx: Ctx, m: TgMessage, from: TgUser, lang: Lang) {
   const chat = m.chat.id, gate = ctx.gate;
   if (!gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
   if (allowed(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.hasAccess')); return; }
+  if (!gate.adminId) { await send(ctx, chat, t(lang, 'bot.receiptFail')); return; }   // admin hali botga /start bosmagan
   if (m.document && !/^(image\/|application\/pdf)/.test(m.document.mime_type ?? '')) { await send(ctx, chat, t(lang, 'bot.receiptType')); return; }
   if (ctx.access.pendingPayment(from.id)) { await send(ctx, chat, t(lang, 'bot.receiptPending')); return; }
 
