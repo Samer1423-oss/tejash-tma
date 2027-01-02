@@ -109,8 +109,8 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
         <Button kind="soft" onClick={() => download('csv')}>{t('set.csv')}</Button>
         <Button kind="soft" onClick={() => download('json')}>{t('set.json')}</Button>
       </div>
-      <Field label={t('set.restore')}><input type="file" accept="application/json,.json" className="py-3 !text-sm"
-        onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></Field>
+      {!serverMode && <Field label={t('set.restore')}><input type="file" accept="application/json,.json" className="py-3 !text-sm"
+        onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></Field>}
       {!serverMode && <Button kind="soft" className="w-full" onClick={() => mutate(() => demoState())}>{t('set.demo')}</Button>}
       <Button kind="soft" className="w-full !text-expense" onClick={async () => {
         if (await confirmAction(t('set.confirmWipe'))) mutate(() => emptyState());
