@@ -3,11 +3,11 @@ import { setPrefs, useI18n, usePrefs } from './prefs.ts';
 import { tap } from './telegram.ts';
 
 const swatch: Record<Theme, string> = {
-  auto: 'linear-gradient(135deg,#ffffff 50%,#1a1d23 50%)',
-  light: 'linear-gradient(135deg,#ffffff 50%,#2f7cf6 50%)',
-  dark: 'linear-gradient(135deg,#1a1d23 50%,#4c94ff 50%)',
-  emerald: 'linear-gradient(135deg,#e7f5ee 50%,#0f9d6b 50%)',
-  gold: 'linear-gradient(135deg,#141a2b 50%,#d4af37 50%)',
+  auto: 'linear-gradient(135deg,#f5efe4 50%,#0c0a08 50%)',
+  light: 'linear-gradient(135deg,#f5efe4 50%,#a8782a 50%)',
+  dark: 'linear-gradient(135deg,#0c0a08 50%,#d8b16a 50%)',
+  emerald: 'linear-gradient(135deg,#06140f 50%,#3ecf9a 50%)',
+  gold: 'linear-gradient(135deg,#080b14 50%,#e0bb57 50%)',
 };
 
 /** Til va mavzuni bir bosishda almashtirish. */

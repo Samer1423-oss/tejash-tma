@@ -30,12 +30,12 @@ export function Dashboard({ state, mutate, open }: Props) {
 
   return <>
     <Card>
-      <p className="text-sm text-hint">{monthLabel(month, lang)} · {t('dash.balance')}</p>
-      <p className="mt-1 text-[34px] leading-tight font-bold">{m(stats.free)}</p>
+      <p className="eyebrow text-hint">{monthLabel(month, lang)} · {t('dash.balance')}</p>
+      <p className="hero-num mt-1 text-[44px] leading-tight">{m(stats.free)}</p>
       <p className="text-sm text-hint">{t('dash.wallet', { v: m(L.walletBalance(state)) })}</p>
       <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
         {([['dash.income', stats.income, 'bg-income'], ['dash.expense', stats.expense, 'bg-expense'], ['dash.saving', stats.saved, 'bg-saving']] as const).map(([label, v, dot]) =>
-          <div key={label} className="rounded-xl bg-bg p-2.5">
+          <div key={label} className="rounded-2xl bg-bg p-2.5">
             <p className="flex items-center gap-1.5 text-xs text-hint"><i className={`size-2 rounded-full ${dot}`} />{t(label)}</p>
             <p className="mt-1 font-semibold break-words">{L.moneyShort(v, cur)}</p>
           </div>)}
@@ -45,8 +45,8 @@ export function Dashboard({ state, mutate, open }: Props) {
 
     <div className="grid grid-cols-2 gap-2">
       <Button onClick={() => open('income')}>{t('btn.income')}</Button>
-      <Button onClick={() => open('expense')} className="!bg-card !text-text">{t('btn.expense')}</Button>
-      <Button onClick={() => open('saving')} className="col-span-2 !bg-saving/15 !text-text">{t('btn.toSaving')}</Button>
+      <Button kind="soft" onClick={() => open('expense')}>{t('btn.expense')}</Button>
+      <Button kind="saving" onClick={() => open('saving')} className="col-span-2">{t('btn.toSaving')}</Button>
     </div>
 
     <Card>

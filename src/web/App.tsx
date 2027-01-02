@@ -60,7 +60,7 @@ function Main() {
   const props = { state, mutate, open: setSheet };
 
   return <>
-    <main key={tab} className="screen mx-auto max-w-md space-y-3 p-3 pb-28">
+    <main key={tab} className="screen mx-auto max-w-md space-y-3 p-3 pb-32">
       {notices[status] && <p className="text-center text-xs text-hint">{notices[status]}</p>}
       {tab === 'home' && <Dashboard {...props} />}
       {tab === 'history' && <History {...props} />}
@@ -68,10 +68,10 @@ function Main() {
       {tab === 'stats' && <Analytics state={state} />}
       {tab === 'settings' && <Settings state={state} mutate={mutate} />}
     </main>
-    <nav className="fixed inset-x-0 bottom-0 z-10 bg-card pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex max-w-md">
+    <nav className="fixed inset-x-0 bottom-0 z-10 px-3 pb-[calc(.75rem+env(safe-area-inset-bottom))]">
+      <div className="glass-nav mx-auto flex max-w-md gap-1 rounded-3xl p-1.5">
         {tabs.map(([id, icon]) => <button type="button" key={id} onClick={() => { tap(); setTab(id); window.scrollTo(0, 0); }} aria-current={tab === id}
-          className={`flex min-h-16 flex-1 flex-col items-center justify-center text-[11px] ${tab === id ? 'text-accent' : 'text-hint'}`}>
+          className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-2xl text-[11px] font-medium ${tab === id ? 'bg-accent/15 text-accent' : 'text-hint'}`}>
           <span className="text-xl leading-6">{icon}</span>{t(`tab.${id}`)}</button>)}
       </div>
     </nav>

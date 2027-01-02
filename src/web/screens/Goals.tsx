@@ -32,6 +32,6 @@ export function Goals({ state, mutate, open }: { state: State; mutate: Mutate; o
       </Card>;
     })}
     <Button className="w-full" onClick={() => open('goal')}>{t('goal.new')}</Button>
-    <Button kind="soft" className="w-full !bg-card" onClick={() => open('saving')}>{t('goal.transfer')}</Button>
+    <Button kind="soft" className="w-full" onClick={() => open('saving')}>{t('goal.transfer')}</Button>
   </>;
 }

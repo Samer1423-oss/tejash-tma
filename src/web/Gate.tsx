@@ -39,10 +39,10 @@ export function Gate({ gate, onGranted }: { gate: GateInfo; onGranted(): void })
 
   return <main className="screen mx-auto max-w-md space-y-3 p-3 pb-10">
     <Card>
-      <h1 className="text-xl font-bold">{t('gate.title')}</h1>
+      <h1 className="text-3xl font-semibold">{t('gate.title')}</h1>
       <p className="mt-1 text-sm text-hint">{t('gate.intro')}</p>
       <dl className="mt-4 space-y-3 text-sm">
-        <div><dt className="text-hint">{t('gate.price')}</dt><dd className="text-2xl font-bold">{L.money(gate.price * 100, 'UZS', lang)}</dd></div>
+        <div><dt className="text-hint">{t('gate.price')}</dt><dd className="hero-num text-4xl">{L.money(gate.price * 100, 'UZS', lang)}</dd></div>
         <div><dt className="text-hint">{t('gate.card')}</dt>
           <dd className="flex items-center justify-between gap-2"><span className="text-lg font-semibold tracking-wide">{gate.card}</span>
             <Button kind="soft" onClick={copy}>{copied ? t('gate.copied') : t('gate.copy')}</Button></dd></div>
