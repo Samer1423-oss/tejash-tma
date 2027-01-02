@@ -189,3 +189,15 @@ test('/api/rates: manba va kesh yo‘q bo‘lsa 503', async () => {
   const { api } = await setup();
   assert.equal((await api(1, '/api/rates')).status, 503);
 });
+
+test('/api/profile: shaxsiy taklif havolasi (bot nomi saqlangach) va hisob', async () => {
+  const { api, h, hook } = await setup();
+  assert.equal((await (await api(1, '/api/profile')).json()).invite, null);      // /setup hali ochilmagan
+  await h.fetch(new Request(ORIGIN + '/setup'));
+  const p = await (await api(1, '/api/profile')).json();
+  assert.equal(p.invite.link, 'https://t.me/tejash_bot?start=r1');
+  assert.match(p.invite.share, /^https:\/\/t\.me\/share\/url\?url=/);
+  assert.equal(p.invite.count, 0);
+  await hook({ update_id: 5, message: { message_id: 5, chat: { id: 7, type: 'private' }, from: { id: 7, first_name: 'Vali', language_code: 'uz' }, text: '/start r1' } });
+  assert.equal((await (await api(1, '/api/profile')).json()).invite.count, 1);
+});

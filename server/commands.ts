@@ -24,6 +24,10 @@ const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const priceText = (g: Gate, lang: Lang) => `${spaced(g.price)} ${unitSum(lang)}`;
 const fullName = (u: TgUser) => [u.first_name, u.last_name].filter(Boolean).join(' ') + (u.username ? ` @${u.username}` : '');
 
+/** Shaxsiy taklif havolasi: t.me/bot?start=r<ID> va Telegram "ulashish" oynasi havolasi. */
+export const inviteLink = (username: string | null, id: number) => username ? `https://t.me/${username}?start=r${id}` : null;
+export const shareUrl = (link: string, text: string) => `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+
 const isAdmin = (ctx: Ctx, id: number) => ctx.gate?.adminId === id;
 const allowed = (ctx: Ctx, id: number) => !ctx.gate || isAdmin(ctx, id) || ctx.access.hasAccess(id);
 const langOf = (ctx: Ctx, id: number, code?: string): Lang => ctx.access.profile(id).lang ?? langFromTelegram(code);
@@ -40,6 +44,7 @@ export async function handleUpdate(ctx: Ctx, update: TgUpdate): Promise<void> {
 async function handleMessage(ctx: Ctx, m: TgMessage) {
   const from = m.from;
   if (!from || m.chat.type !== 'private') return;
+  const fresh = !ctx.access.known(from.id);   // birinchi marta yozyaptimi (taklif shu holatda hisoblanadi)
   const lang = langOf(ctx, from.id, from.language_code);
   if (!ctx.access.profile(from.id).lang) ctx.access.setProfile(from.id, { lang });   // bot va ilova bir xil tilda bo‘lsin
   const chat = m.chat.id;
@@ -51,6 +56,13 @@ async function handleMessage(ctx: Ctx, m: TgMessage) {
     await send(ctx, chat, t(lang, 'admin.bound'));
   }
   const text = (m.text ?? '').trim();
+
+  // /start r<ID>: do'stning taklif havolasi orqali kirdi
+  const ref = /^\/start(?:@\w+)?\s+r(\d{1,15})$/i.exec(text);
+  if (ref && fresh && ctx.access.addReferral(from.id, Number(ref[1]))) {
+    const by = Number(ref[1]);
+    await send(ctx, by, t(langOf(ctx, by), 'bot.friendJoined', { name: from.first_name ?? '—' })).catch(() => {});
+  }
 
   if (text.startsWith('/')) {
     const [head, ...rest] = text.split(/\s+/);
@@ -71,8 +83,13 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
       await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked'), openApp(ctx, lang)); return;
     case 'help':
       await send(ctx, chat, t(lang, 'bot.help') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : '')); return;
-    case 'share':
-      await send(ctx, chat, ctx.username ? t(lang, 'bot.share', { link: `https://t.me/${ctx.username}` }) : t(lang, 'bot.shareNoLink')); return;
+    case 'share': {
+      const link = inviteLink(ctx.username, from.id);
+      if (!link) { await send(ctx, chat, t(lang, 'bot.shareNoLink')); return; }
+      const n = ctx.access.referralCount(from.id);
+      await send(ctx, chat, t(lang, 'bot.share', { link }) + (n ? '\n\n' + t(lang, 'bot.invited', { n }) : ''),
+        { reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.shareBtn'), url: shareUrl(link, t(lang, 'bot.inviteText')) }]] } }); return;
+    }
     case 'pay': {
       if (!ctx.gate) { await send(ctx, chat, t(lang, 'bot.payFree')); return; }
       if (ok) { await send(ctx, chat, t(lang, 'bot.hasAccess')); return; }
@@ -90,7 +107,8 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
     case 'status': {
       const p = ctx.access.profile(from.id);
       const access = !ctx.gate ? 'status.free' : ok ? 'status.yes' : ctx.access.pendingPayment(from.id) ? 'status.pending' : 'status.no';
-      await send(ctx, chat, t(lang, 'bot.status', { lang: LANG_NAMES[lang], theme: t(lang, `theme.${p.theme ?? 'auto'}` as Key), access: t(lang, access) })); return;
+      const n = ctx.access.referralCount(from.id);
+      await send(ctx, chat, t(lang, 'bot.status', { lang: LANG_NAMES[lang], theme: t(lang, `theme.${p.theme ?? 'auto'}` as Key), access: t(lang, access) }) + (n ? '\n' + t(lang, 'bot.invited', { n }) : '')); return;
     }
     case 'lang': {
       const rows = [[LANG_IDS[0], LANG_IDS[1]], [LANG_IDS[2], LANG_IDS[3]]].map(r => r.map(id => ({ text: LANG_NAMES[id], callback_data: `lang:${id}` })));

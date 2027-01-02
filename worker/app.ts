@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createAccess, type Gate, type SqliteLike } from '../server/access.ts';
-import { commandList, handleUpdate, type Call, type Ctx, type TgUpdate } from '../server/commands.ts';
+import { commandList, handleUpdate, inviteLink, shareUrl, type Call, type Ctx, type TgUpdate } from '../server/commands.ts';
 import { exportFile } from '../src/shared/export.ts';
 import { DEFAULT_LANG, LANG_IDS, THEME_IDS, t } from '../src/shared/i18n.ts';
 import { reminders, today } from '../src/shared/logic.ts';
@@ -62,7 +62,8 @@ export async function createHandler(deps: Deps) {
     // Ruxsat bo‘lmasa ham ochiq: profil (til, mavzu, to‘lov ma’lumoti) va kod kiritish
     if (path === '/api/profile' && method === 'GET') {
       const p = access.profile(id), ok = allowed(id);
-      return json(200, { lang: p.lang, theme: p.theme, access: ok,
+      const link = inviteLink(access.getSetting('bot_username'), id);
+      return json(200, { lang: p.lang, theme: p.theme, access: ok, invite: link ? { link, share: shareUrl(link, t(p.lang ?? DEFAULT_LANG, 'bot.inviteText')), count: access.referralCount(id) } : null,
         gate: ok || !gate ? null : { price: gate.price, card: gate.card, holder: gate.holder, bot: access.getSetting('bot_username') } });
     }
     if (path === '/api/profile' && method === 'PUT') {

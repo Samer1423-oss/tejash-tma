@@ -157,6 +157,9 @@ const uz = {
   'bot.unknown': 'Tushunmadim. /help ni bosing.',
   'cmd.start': 'Ilovani ochish', 'cmd.pay': 'To‘lov ma’lumotlari', 'cmd.code': 'Kirish kodini kiritish',
   'cmd.status': 'Holatim', 'cmd.lang': 'Tilni tanlash', 'cmd.theme': 'Mavzuni tanlash', 'cmd.share': 'Do‘stlarga ulashish', 'cmd.help': 'Yordam',
+  'bot.shareBtn': 'Do‘stlarga yuborish', 'bot.invited': 'Siz taklif qilgan do‘stlar: {n}', 'bot.friendJoined': '{name} sizning havolangiz orqali qo‘shildi 🎉',
+  'bot.inviteText': 'Tejash: o‘zgaruvchan daromadda tejash yordamchisi',
+  'inv.title': 'Do‘stlarni taklif qilish', 'inv.hint': 'Shaxsiy havolangiz. Do‘stingiz shu havola orqali kirsa, sizga xabar keladi.', 'inv.share': 'Ulashish', 'inv.copy': 'Nusxa olish', 'inv.copied': 'Nusxa olindi', 'inv.count': 'Taklif qilinganlar: {n}',
 
   'admin.receipt': '🧾 Yangi chek #{id}\nFoydalanuvchi: {name}\nID: {uid}\nSumma: {price}',
   'admin.ok': 'Kod berish (Tasdiqlash)', 'admin.no': 'Rad etish',
@@ -262,6 +265,9 @@ const ru: Record<Key, string> = {
   'bot.unknown': 'Не понял. Нажмите /help.',
   'cmd.start': 'Открыть приложение', 'cmd.pay': 'Реквизиты для оплаты', 'cmd.code': 'Ввести код доступа',
   'cmd.status': 'Мой статус', 'cmd.lang': 'Выбрать язык', 'cmd.theme': 'Выбрать тему', 'cmd.share': 'Поделиться с друзьями', 'cmd.help': 'Помощь',
+  'bot.shareBtn': 'Отправить друзьям', 'bot.invited': 'Приглашено друзей: {n}', 'bot.friendJoined': '{name} присоединился(ась) по вашей ссылке 🎉',
+  'bot.inviteText': 'Tejash: помощник по накоплениям при нерегулярном доходе',
+  'inv.title': 'Пригласить друзей', 'inv.hint': 'Ваша личная ссылка. Когда друг зайдёт по ней, вы получите уведомление.', 'inv.share': 'Поделиться', 'inv.copy': 'Копировать', 'inv.copied': 'Скопировано', 'inv.count': 'Приглашено: {n}',
 
   'admin.receipt': '🧾 Новый чек #{id}\nПользователь: {name}\nID: {uid}\nСумма: {price}',
   'admin.ok': 'Выдать код (Подтвердить)', 'admin.no': 'Отклонить',
@@ -366,6 +372,9 @@ const en: Record<Key, string> = {
   'bot.unknown': 'I did not understand. Press /help.',
   'cmd.start': 'Open the app', 'cmd.pay': 'Payment details', 'cmd.code': 'Enter access code',
   'cmd.status': 'My status', 'cmd.lang': 'Choose language', 'cmd.theme': 'Choose theme', 'cmd.share': 'Share with friends', 'cmd.help': 'Help',
+  'bot.shareBtn': 'Send to friends', 'bot.invited': 'Friends you invited: {n}', 'bot.friendJoined': '{name} joined via your link 🎉',
+  'bot.inviteText': 'Tejash: a savings helper for irregular income',
+  'inv.title': 'Invite friends', 'inv.hint': 'Your personal link. You will be notified when a friend joins through it.', 'inv.share': 'Share', 'inv.copy': 'Copy', 'inv.copied': 'Copied', 'inv.count': 'Invited: {n}',
 
   'admin.receipt': '🧾 New receipt #{id}\nUser: {name}\nID: {uid}\nAmount: {price}',
   'admin.ok': 'Give code (Approve)', 'admin.no': 'Reject',

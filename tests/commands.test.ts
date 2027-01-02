@@ -147,3 +147,27 @@ test('ADMIN_USERNAME: admin birinchi /start da bog‘lanadi; oldin chek yuborib 
   await press(ADMIN, 'pay:ok:1');
   assert.match(sent(USER).at(-1)!.text, /Kirish kodingiz/);
 });
+
+test('taklif: /share shaxsiy havola beradi; yangi do‘st /start r<ID> bilan kirsa hisoblanadi va taklif qiluvchiga xabar boradi', async () => {
+  const { msg, sent, ctx } = setup();
+  await msg(USER, { text: '/share' });
+  const s = sent(USER)[0];
+  assert.match(s.text, /https:\/\/t\.me\/tejash_bot\?start=r100/);
+  assert.match(s.reply_markup.inline_keyboard[0][0].url, /^https:\/\/t\.me\/share\/url\?url=/);
+  await msg(OTHER, { text: `/start r${USER}` });                       // yangi foydalanuvchi, havola orqali
+  assert.equal(ctx.access.referralCount(USER), 1);
+  assert.match(sent(USER).at(-1)!.text, /qo‘shildi/);
+  await msg(OTHER, { text: `/start r${USER}` });                       // qayta bosish hisoblanmaydi
+  assert.equal(ctx.access.referralCount(USER), 1);
+  await msg(USER, { text: '/status' });
+  assert.match(sent(USER).at(-1)!.text, /taklif qilgan do‘stlar: 1/);
+});
+test('taklif: o‘zini yoki eski foydalanuvchini taklif qilib bo‘lmaydi, noto‘g‘ri ID e’tiborsiz', async () => {
+  const { msg, ctx } = setup();
+  await msg(USER, { text: `/start r${USER}` });                        // o‘zini
+  await msg(300, { text: '/start' });                                   // 300 oldin yozgan (eski foydalanuvchi)
+  await msg(300, { text: `/start r${USER}` });
+  await msg(400, { text: '/start rabc' });
+  await msg(401, { text: '/start r0' });
+  assert.equal(ctx.access.referralCount(USER), 0);
+});

@@ -42,6 +42,7 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
     'CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER)',
     'CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, payment_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)',
     'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS referrals (user_id INTEGER PRIMARY KEY, by_id INTEGER NOT NULL, created_at INTEGER NOT NULL)',
     'CREATE INDEX IF NOT EXISTS codes_user ON codes (user_id)',
     'CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id, status)',
   ]) db.exec(q);   // har biri alohida: Durable Object SQL ham shuni qabul qiladi
@@ -69,6 +70,14 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
       db.prepare('UPDATE profiles SET lang = COALESCE(?, lang), theme = COALESCE(?, theme) WHERE id = ?').run(patch.lang ?? null, patch.theme ?? null, id);
     },
     hasAccess: (id: number) => profileRow(id)?.access === 1,
+    /** Foydalanuvchi botga avval yozganmi (profili bormi)? Taklif faqat yangi foydalanuvchi uchun hisoblanadi. */
+    known: (id: number) => profileRow(id) !== undefined,
+    /** Do'st taklifi: har foydalanuvchi faqat bitta taklif qiluvchiga biriktiriladi, o'zini taklif qila olmaydi. */
+    addReferral(userId: number, byId: number): boolean {
+      if (userId === byId || !(byId > 0)) return false;
+      return Number(db.prepare('INSERT OR IGNORE INTO referrals (user_id, by_id, created_at) VALUES (?, ?, ?)').run(userId, byId, now()).changes) > 0;
+    },
+    referralCount: (byId: number) => Number((db.prepare('SELECT COUNT(*) AS n FROM referrals WHERE by_id = ?').get(byId) as { n: number }).n),
     getSetting(key: string): string | null { return (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null; },
     setSetting(key: string, value: string) { db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value); },
     grant,

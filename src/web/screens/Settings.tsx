@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as L from '../../shared/logic.ts';
 import { unitSum } from '../../shared/i18n.ts';
 import { exportFile } from '../../shared/export.ts';
@@ -21,6 +21,14 @@ function NumberField({ label, value, onSave, max = 1e12 }: { label: string; valu
 export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
   const { t, lang } = useI18n();
   const [info, setInfo] = useState('');
+  const [invite, setInvite] = useState<{ link: string; share: string; count: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {   // shaxsiy taklif havolasi serverdan keladi (bot nomi va foydalanuvchi ID bo'yicha)
+    if (!serverMode) return;
+    void api('profile').then(r => r.ok ? r.json() : null).then(p => setInvite(p?.invite ?? null)).catch(() => {});
+  }, []);
+  const shareInvite = () => { if (!invite) return; if (tg?.openTelegramLink) tg.openTelegramLink(invite.share); else window.open(invite.share, '_blank'); };
+  const copyInvite = () => { if (!invite) return; void navigator.clipboard?.writeText(invite.link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {}); };
   const s = state.settings;
   const auto = serverMode && s.autoRate !== false;
   const set = (patch: Partial<S>) => mutate(st => ({ ...st, settings: { ...st.settings, ...patch } }));
@@ -54,6 +62,16 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
       <Title>{t('set.theme')}</Title>
       <ThemePicker />
     </Card>
+    {invite && <Card className="space-y-3">
+      <Title>{t('inv.title')}</Title>
+      <p className="text-sm text-hint">{t('inv.hint')}</p>
+      <p className="rounded-2xl bg-bg p-3 text-sm break-all">{invite.link}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={shareInvite}>{t('inv.share')}</Button>
+        <Button kind="soft" onClick={copyInvite}>{copied ? t('inv.copied') : t('inv.copy')}</Button>
+      </div>
+      {invite.count > 0 && <p className="text-sm">{t('inv.count', { n: invite.count })}</p>}
+    </Card>}
     <Card className="space-y-3">
       <Title>{t('set.currency')}</Title>
       <Segmented value={s.currency} options={[['UZS', unitSum(lang)], ['USD', 'USD'], ['RUB', '₽ RUB']]} onChange={currency => {
