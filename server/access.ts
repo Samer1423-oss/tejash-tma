@@ -77,6 +77,17 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
       if (userId === byId || !(byId > 0)) return false;
       return Number(db.prepare('INSERT OR IGNORE INTO referrals (user_id, by_id, created_at) VALUES (?, ?, ?)').run(userId, byId, now()).changes) > 0;
     },
+    /** Admin uchun umumiy ko'rsatkichlar. */
+    stats() {
+      const n = (q: string) => Number((db.prepare(q).get() as { n: number }).n);
+      return {
+        users: n('SELECT COUNT(*) AS n FROM profiles'),
+        withAccess: n('SELECT COUNT(*) AS n FROM profiles WHERE access = 1'),
+        pending: n("SELECT COUNT(*) AS n FROM payments WHERE status = 'pending'"),
+        paid: n("SELECT COUNT(*) AS n FROM payments WHERE status = 'approved'"),
+        referrals: n('SELECT COUNT(*) AS n FROM referrals'),
+      };
+    },
     referralCount: (byId: number) => Number((db.prepare('SELECT COUNT(*) AS n FROM referrals WHERE by_id = ?').get(byId) as { n: number }).n),
     getSetting(key: string): string | null { return (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null; },
     setSetting(key: string, value: string) { db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value); },

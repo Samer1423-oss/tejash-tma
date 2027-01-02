@@ -3,7 +3,9 @@ import { normalizeCode, type Access, type Gate } from './access.ts';
 
 /** Telegram API chaqiruvi. Haqiqiy ishda fetch, testda soxta. */
 export type Call = (method: string, body: unknown) => Promise<{ ok: boolean; result?: unknown }>;
-export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number; referralGoal?: number }
+export interface Ctx { call: Call; access: Access; gate: Gate | null; url: string; username: string | null; ttlDays: number; referralGoal?: number;
+  /** Server qo'shimcha ko'rsatkichlari (ma'lumoti bor foydalanuvchilar, bugungi so'rovlar). */
+  extraStats?: () => { data: number; requestsToday: number } }
 /** Necha do'st taklif qilgan odamga ilova bepul ochiladi (0 = o'chiq). */
 export const goalOf = (ctx: Ctx) => ctx.gate ? (ctx.referralGoal ?? 5) : 0;
 
@@ -129,6 +131,12 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
     case 'theme': {
       const btn = (id: (typeof THEME_IDS)[number]) => ({ text: t(lang, `theme.${id}` as Key), callback_data: `theme:${id}` });
       await send(ctx, chat, t(lang, 'bot.themePick'), { reply_markup: { inline_keyboard: [[btn('auto')], [btn('light'), btn('dark')], [btn('emerald'), btn('gold')]] } }); return;
+    }
+    case 'stats': {
+      if (!isAdmin(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.unknown')); return; }
+      const st = ctx.access.stats(), ex = ctx.extraStats?.();
+      await send(ctx, chat, t(lang, 'admin.stats', { users: st.users, access: st.withAccess, pending: st.pending, paid: st.paid, refs: st.referrals,
+        data: ex ? ex.data : '—', req: ex ? ex.requestsToday : '—' })); return;
     }
     case 'revoke': case 'grant': {
       if (!isAdmin(ctx, from.id)) { await send(ctx, chat, t(lang, 'bot.unknown')); return; }

@@ -138,7 +138,7 @@ const uz = {
   'bot.welcome': 'Assalomu alaykum! Tejash ilovasiga xush kelibsiz.\nPastdagi tugma orqali oching.',
   'bot.welcomeLocked': 'Assalomu alaykum! Tejash ilovasidan foydalanish uchun avval /pay orqali to‘lov qiling, so‘ng kirish kodini /code bilan kiriting.',
   'bot.help': 'Tejash: o‘zgaruvchan daromadda tejashni yuritish.\n\n/start: ilovani ochish\n/pay: to‘lov ma’lumotlari\n/code KOD: kirish kodini kiritish\n/status: holatim\n/lang: tilni tanlash\n/theme: mavzuni tanlash\n/share: do‘stlarga ulashish\n/help: yordam',
-  'bot.helpAdmin': '\n\nAdmin:\n/revoke KOD yoki ID: ruxsatni bekor qilish\n/grant ID: ruxsat berish',
+  'bot.helpAdmin': '\n\nAdmin:\n/revoke KOD yoki ID: ruxsatni bekor qilish\n/grant ID: ruxsat berish\n/stats: statistika',
   'bot.share': 'Do‘stlaringizga shu havolani yuboring:\n{link}\n\nHar kimning ma’lumoti alohida va faqat o‘zida ko‘rinadi.',
   'bot.shareNoLink': 'Botning havolasini @BotFather orqali bilib oling va do‘stlaringizga yuboring.',
   'bot.pay': 'To‘lov uchun:\n\nKarta: {card}\nEgasi: {holder}\nSumma: {price}\n\nO‘tkazgach, chekni (rasm yoki fayl) shu yerga yuboring.',
@@ -165,7 +165,7 @@ const uz = {
   'admin.ok': 'Kod berish (Tasdiqlash)', 'admin.no': 'Rad etish',
   'admin.approved': '✅ #{id} tasdiqlandi, kod: {code}', 'admin.rejected': '❌ #{id} rad etildi',
   'admin.already': 'Bu chek allaqachon ko‘rib chiqilgan.', 'admin.denied': 'Ruxsat yo‘q.',
-  'admin.revoked': 'Bekor qilindi: {n} ta.', 'admin.granted': 'Ruxsat berildi: {id}', 'admin.bound': 'Siz admin sifatida ulandingiz. Cheklar shu yerga keladi.', 'admin.usage': 'Format: {cmd}',
+  'admin.stats': '📊 Statistika\nFoydalanuvchilar: {users}\nRuxsati borlar: {access}\nTo‘lov kutilmoqda: {pending}\nTasdiqlangan to‘lovlar: {paid}\nTaklif orqali kirganlar: {refs}\nMa’lumot saqlaganlar: {data}\nBugungi so‘rovlar (taxminan): {req} / 100 000', 'admin.revoked': 'Bekor qilindi: {n} ta.', 'admin.granted': 'Ruxsat berildi: {id}', 'admin.bound': 'Siz admin sifatida ulandingiz. Cheklar shu yerga keladi.', 'admin.usage': 'Format: {cmd}',
 } as const;
 export type Key = keyof typeof uz;
 
@@ -246,7 +246,7 @@ const ru: Record<Key, string> = {
   'bot.welcome': 'Здравствуйте! Добро пожаловать в Tejash.\nОткройте приложение кнопкой ниже.',
   'bot.welcomeLocked': 'Здравствуйте! Чтобы пользоваться Tejash, сначала оплатите через /pay, затем введите код доступа командой /code.',
   'bot.help': 'Tejash: учёт сбережений при нерегулярном доходе.\n\n/start: открыть приложение\n/pay: реквизиты для оплаты\n/code КОД: ввести код доступа\n/status: мой статус\n/lang: выбрать язык\n/theme: выбрать тему\n/share: поделиться с друзьями\n/help: помощь',
-  'bot.helpAdmin': '\n\nАдмин:\n/revoke КОД или ID: отозвать доступ\n/grant ID: выдать доступ',
+  'bot.helpAdmin': '\n\nАдмин:\n/revoke КОД или ID: отозвать доступ\n/grant ID: выдать доступ\n/stats: статистика',
   'bot.share': 'Отправьте друзьям эту ссылку:\n{link}\n\nДанные каждого хранятся отдельно и видны только ему.',
   'bot.shareNoLink': 'Узнайте ссылку на бота через @BotFather и отправьте друзьям.',
   'bot.pay': 'Для оплаты:\n\nКарта: {card}\nВладелец: {holder}\nСумма: {price}\n\nПосле перевода отправьте сюда чек (фото или файл).',
@@ -273,7 +273,7 @@ const ru: Record<Key, string> = {
   'admin.ok': 'Выдать код (Подтвердить)', 'admin.no': 'Отклонить',
   'admin.approved': '✅ #{id} подтверждён, код: {code}', 'admin.rejected': '❌ #{id} отклонён',
   'admin.already': 'Этот чек уже обработан.', 'admin.denied': 'Нет доступа.',
-  'admin.revoked': 'Отозвано: {n}.', 'admin.granted': 'Доступ выдан: {id}', 'admin.bound': 'Вы подключены как админ. Чеки будут приходить сюда.', 'admin.usage': 'Формат: {cmd}',
+  'admin.stats': '📊 Статистика\nПользователей: {users}\nС доступом: {access}\nОжидают оплаты: {pending}\nПодтверждённых оплат: {paid}\nПришли по приглашению: {refs}\nС сохранёнными данными: {data}\nЗапросов сегодня (примерно): {req} / 100 000', 'admin.revoked': 'Отозвано: {n}.', 'admin.granted': 'Доступ выдан: {id}', 'admin.bound': 'Вы подключены как админ. Чеки будут приходить сюда.', 'admin.usage': 'Формат: {cmd}',
 };
 
 const en: Record<Key, string> = {
@@ -353,7 +353,7 @@ const en: Record<Key, string> = {
   'bot.welcome': 'Hello! Welcome to Tejash.\nOpen the app with the button below.',
   'bot.welcomeLocked': 'Hello! To use Tejash, first pay via /pay, then enter your access code with /code.',
   'bot.help': 'Tejash: saving tracker for irregular income.\n\n/start: open the app\n/pay: payment details\n/code CODE: enter access code\n/status: my status\n/lang: choose language\n/theme: choose theme\n/share: share with friends\n/help: help',
-  'bot.helpAdmin': '\n\nAdmin:\n/revoke CODE or ID: revoke access\n/grant ID: grant access',
+  'bot.helpAdmin': '\n\nAdmin:\n/revoke CODE or ID: revoke access\n/grant ID: grant access\n/stats: statistics',
   'bot.share': 'Send this link to your friends:\n{link}\n\nEveryone’s data is separate and visible only to them.',
   'bot.shareNoLink': 'Find the bot’s link via @BotFather and send it to your friends.',
   'bot.pay': 'To pay:\n\nCard: {card}\nHolder: {holder}\nAmount: {price}\n\nAfter the transfer, send the receipt (photo or file) here.',
@@ -380,7 +380,7 @@ const en: Record<Key, string> = {
   'admin.ok': 'Give code (Approve)', 'admin.no': 'Reject',
   'admin.approved': '✅ #{id} approved, code: {code}', 'admin.rejected': '❌ #{id} rejected',
   'admin.already': 'This receipt was already handled.', 'admin.denied': 'No permission.',
-  'admin.revoked': 'Revoked: {n}.', 'admin.granted': 'Access granted: {id}', 'admin.bound': 'You are connected as admin. Receipts will arrive here.', 'admin.usage': 'Format: {cmd}',
+  'admin.stats': '📊 Stats\nUsers: {users}\nWith access: {access}\nPayments pending: {pending}\nApproved payments: {paid}\nJoined via invites: {refs}\nUsers with saved data: {data}\nRequests today (approx.): {req} / 100,000', 'admin.revoked': 'Revoked: {n}.', 'admin.granted': 'Access granted: {id}', 'admin.bound': 'You are connected as admin. Receipts will arrive here.', 'admin.usage': 'Format: {cmd}',
 };
 
 const cyrCache = new Map<Key, string>();

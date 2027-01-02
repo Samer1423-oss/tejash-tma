@@ -200,3 +200,16 @@ test('taklif mukofoti: maqsad 0 bo‘lsa yoki to‘lov o‘chiq bo‘lsa ishlama
   await free.msg(USER, { text: '/share' });
   assert.ok(!/bepul ochiladi/.test(free.sent(USER)[0].text));
 });
+
+test('/stats faqat admin uchun, raqamlar to‘g‘ri', async () => {
+  const { msg, sent, press } = setup();
+  await msg(USER, { text: '/stats' });
+  assert.match(sent(USER)[0].text, /Tushunmadim/);                       // oddiy foydalanuvchiga statistika berilmaydi
+  await msg(ADMIN, { text: '/start' });
+  await msg(USER, { photo: [{}] });
+  await msg(ADMIN, { text: '/stats' });
+  const txt = sent(ADMIN).at(-1)!.text;
+  assert.match(txt, /Foydalanuvchilar: 2/);
+  assert.match(txt, /To‘lov kutilmoqda: 1/);
+  void press;
+});

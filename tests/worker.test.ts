@@ -209,3 +209,15 @@ test('/api/profile: ruxsatsizga taklif maqsadi (goal) ko‘rinadi, ruxsatlida 0'
   h.access.grant(1);
   assert.equal((await (await api(1, '/api/profile')).json()).invite.goal, 0);
 });
+
+test('/stats: so‘rovlar hisobi va ma’lumot saqlaganlar soni', async () => {
+  const { api, hook, h, calls } = await setup({ gate: loadGate({ ...gateEnv, ADMIN_TG_ID: '900' }) });
+  h.access.grant(1);
+  await api(1, '/api/state', 'PUT', { state: emptyState(), rev: 0 });
+  for (let i = 0; i < 3; i++) await api(1, '/api/state');
+  const update = { update_id: 1, message: { message_id: 1, chat: { id: 900, type: 'private' }, from: { id: 900, first_name: 'A', language_code: 'uz' }, text: '/stats' } };
+  assert.equal((await hook(update)).status, 200);
+  const txt = calls.filter(c => c.method === 'sendMessage' && c.body.chat_id === 900).at(-1)!.body.text as string;
+  assert.match(txt, /Ma’lumot saqlaganlar: 1/);
+  assert.match(txt, /Bugungi so‘rovlar \(taxminan\): 5 \/ 100 000/);   // 4 ta API + 1 ta webhook
+});

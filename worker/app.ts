@@ -22,6 +22,7 @@ export interface Deps {
   now?: () => number;
 }
 const RATES_TTL = 6 * 3_600_000;
+const LIMIT_TZ = 'Asia/Tashkent';
 const MAX_BODY = 1_000_000;        // Durable Object qatori 2 MB dan oshmasin
 const profileSchema = z.object({ lang: z.enum(LANG_IDS).optional(), theme: z.enum(THEME_IDS).optional() });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -37,8 +38,20 @@ export async function createHandler(deps: Deps) {
   const access = createAccess(sql, { ttlDays, now });
   if (gate && !gate.adminId) gate.adminId = Number(access.getSetting('admin_id')) || 0;   // ADMIN_USERNAME oldin bog‘langan bo‘lsa
 
+  // Bugungi so'rovlar hisobi. Har so'rovga yozmaymiz (bepul tarifda yozuvlar ham cheklangan): xotirada sanaladi, har 25 tadan saqlanadi.
+  const dayKey = () => new Date(now()).toLocaleDateString('en-CA', { timeZone: LIMIT_TZ });
+  let hitDay = dayKey(), hits = 0, saved = 0;
+  const stored = () => { const [d, n] = (access.getSetting('hits') ?? '').split(':'); return d === dayKey() ? Number(n) || 0 : 0; };
+  const countHit = () => {
+    const d = dayKey();
+    if (d !== hitDay) { hitDay = d; hits = 0; saved = 0; }
+    if (hits === 0) hits = stored();
+    hits++;
+    if (hits - saved >= 25) { saved = hits; access.setSetting('hits', `${d}:${hits}`); }
+  };
   const allowed = (id: number) => !gate || id === gate.adminId || access.hasAccess(id);
-  const ctxFor = (origin: string): Ctx => ({ call, access, gate, url: origin, username: access.getSetting('bot_username'), ttlDays, referralGoal: deps.referralGoal });
+  const ctxFor = (origin: string): Ctx => ({ call, access, gate, url: origin, username: access.getSetting('bot_username'), ttlDays, referralGoal: deps.referralGoal,
+    extraStats: () => ({ data: Number((sql.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n), requestsToday: Math.max(hits, stored()) }) });
   type Row = { data: string; rev: number };
   const getRow = (id: number) => sql.prepare('SELECT data, rev FROM users WHERE id = ?').get(id) as Row | undefined;
   const readState = async (id: number) => {
@@ -158,6 +171,7 @@ export async function createHandler(deps: Deps) {
   async function fetch(req: Request): Promise<Response> {
     const url = new URL(req.url), path = url.pathname;
     try {
+      if (path.startsWith('/api/') || path === '/telegram') countHit();
       if (path === '/healthz') return text(200, 'ok');
       if (path === '/setup') return text(200, await setup(url.origin));
       if (path === '/telegram' && req.method === 'POST') {
