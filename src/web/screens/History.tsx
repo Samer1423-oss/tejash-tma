@@ -10,9 +10,9 @@ import { Button, Card, Empty, Segmented, Title } from '../ui.tsx';
 
 const color = { income: 'text-income', expense: '', saving: 'text-saving' };
 
-export function History({ state, mutate, open }: { state: State; mutate: Mutate; open(k: SheetKind): void }) {
+export function History({ state, mutate, open, only }: { state: State; mutate: Mutate; open(k: SheetKind): void; only?: 'list' | 'recurring' }) {
   const { t, lang } = useI18n();
-  const [tab, setTab] = useState<'list' | 'recurring'>('list');
+  const [tab, setTab] = useState<'list' | 'recurring'>(only ?? 'list');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(50);
   const now = L.today(), month = L.monthOf(now);
@@ -21,7 +21,7 @@ export function History({ state, mutate, open }: { state: State; mutate: Mutate;
     .slice().reverse().sort((a, b) => b.date.localeCompare(a.date));
 
   return <>
-    <Segmented value={tab} onChange={setTab} options={[['list', t('hist.list')], ['recurring', t('hist.recurring')]]} />
+    {!only && <Segmented value={tab} onChange={setTab} options={[['list', t('hist.list')], ['recurring', t('hist.recurring')]]} />}
     {tab === 'list' ? <>
       <input placeholder={t('hist.search')} value={query} onChange={e => setQuery(e.target.value)} />
       <Card>

@@ -1,4 +1,5 @@
 import { LANG_IDS, LANG_NAMES, THEME_IDS, isLang, isTheme, langFromTelegram, t, unitSum, type Key, type Lang } from '../src/shared/i18n.ts';
+import { CATALOG, findApp, loc } from '../src/shared/appsCatalog.ts';
 import { normalizeCode, type Access, type Gate } from './access.ts';
 
 /** Telegram API chaqiruvi. Haqiqiy ishda fetch, testda soxta. */
@@ -21,7 +22,7 @@ export interface TgUpdate { update_id: number; message?: TgMessage; callback_que
 
 /** BotFather menyusidagi buyruqlar ro‘yxati (to‘lov o‘chiq bo‘lsa /pay va /code ko‘rsatilmaydi). */
 export function commandList(lang: Lang, paywall: boolean) {
-  const all = ['start', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help'] as const;
+  const all = ['start', 'apps', 'about', 'pay', 'code', 'status', 'lang', 'theme', 'share', 'help'] as const;
   return all.filter(c => paywall || (c !== 'pay' && c !== 'code'))
     .map(c => ({ command: c, description: t(lang, `cmd.${c}` as Key) }));
 }
@@ -42,6 +43,8 @@ const langOf = (ctx: Ctx, id: number, code?: string): Lang => ctx.access.profile
 
 const send = (ctx: Ctx, chatId: number, text: string, extra: object = {}) =>
   ctx.call('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true, ...extra });
+/** Mini App manzili modulga to'g'ridan-to'g'ri ochiladigan deep link bilan: ?m=<modul id>. */
+export const moduleUrl = (base: string, id: string) => `${base.replace(/\/$/, '')}/?m=${id}`;
 const openApp = (ctx: Ctx, lang: Lang) => ({ reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.open'), web_app: { url: ctx.url } }]] } });
 
 export async function handleUpdate(ctx: Ctx, update: TgUpdate): Promise<void> {
@@ -99,6 +102,15 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
   switch (cmd) {
     case 'start':
       await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked') + (ok ? '' : promo(ctx, lang)), openApp(ctx, lang)); return;
+    case 'apps': case 'open': {
+      const id = arg.trim().toLowerCase();
+      if (cmd === 'open' && id) {   // /open goals: bitta modulga to'g'ridan-to'g'ri tugma
+        const app = findApp(id);
+        if (!app) { await send(ctx, chat, t(lang, 'bot.appsUnknown')); return; }
+        await send(ctx, chat, loc(app.name, lang), { reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.open'), web_app: { url: moduleUrl(ctx.url, app.id) } }]] } }); return;
+      }
+      await send(ctx, chat, t(lang, 'bot.apps'), { reply_markup: { inline_keyboard: CATALOG.map(a => [{ text: loc(a.name, lang), web_app: { url: moduleUrl(ctx.url, a.id) } }]) } }); return;
+    }
     case 'about':
       await send(ctx, chat, t(lang, 'bot.about'), openApp(ctx, lang)); return;
     case 'help':

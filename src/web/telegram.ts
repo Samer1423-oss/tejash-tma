@@ -1,5 +1,5 @@
 type TG = {
-  initData: string; initDataUnsafe: { user?: { id: number; first_name?: string; language_code?: string } };
+  initData: string; initDataUnsafe: { user?: { id: number; first_name?: string; language_code?: string }; start_param?: string };
   ready(): void; expand(): void; requestWriteAccess?(): void; isVersionAtLeast(v: string): boolean;
   HapticFeedback?: { impactOccurred(s: string): void; notificationOccurred(s: string): void };
   BackButton?: { show(): void; hide(): void; onClick(f: () => void): void; offClick(f: () => void): void };

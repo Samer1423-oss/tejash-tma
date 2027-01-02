@@ -16,6 +16,7 @@ export const stateSchema = z.object({
   })).max(20000),
   recurring: z.array(z.object({ id, type: z.enum(['income', 'expense']), title: text, amount: positive, currency, category: text, day: z.number().int().min(1).max(31) })).max(200),
   goals: z.array(z.object({ id, name: text, target: positive, currency, emergency: z.boolean() })).max(50),
+  modules: z.array(id).max(30).optional(),
   settings: z.object({
     currency, rate: z.number().positive(), rubRate: z.number().positive().optional(), autoRate: z.boolean().optional(), rateDate: z.string().max(10).optional(), percent: z.number().min(0).max(100), bonusShare: z.number().min(0).max(100),
     baselineMode: z.enum(['average', 'minimal', 'manual']), manualBaseline: positive,
