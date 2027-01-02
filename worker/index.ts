@@ -38,7 +38,7 @@ export class Tejash extends DurableObject<Env> {
     super(ctx, env);
     this.handler = createHandler({
       sql: wrapSql(ctx.storage.sql), token: env.BOT_TOKEN, secret: env.DATA_KEY,
-      gate: loadGate({ PRICE_UZS: env.PRICE_UZS, CARD_NUMBER: env.CARD_NUMBER, CARD_HOLDER: env.CARD_HOLDER, ADMIN_USERNAME: env.ADMIN_USERNAME, ADMIN_TG_ID: env.ADMIN_TG_ID }),
+      gate: loadGate({ PRICE_UZS: env.PRICE_UZS ?? '10000', CARD_NUMBER: env.CARD_NUMBER, CARD_HOLDER: env.CARD_HOLDER, ADMIN_USERNAME: env.ADMIN_USERNAME, ADMIN_TG_ID: env.ADMIN_TG_ID }),
       call: tgCall(env.BOT_TOKEN),
       sendDocument: async (chatId, name, mime, body) => {
         const form = new FormData();
