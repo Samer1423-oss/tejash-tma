@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { isLang, isTheme, type Lang, type Theme } from '../src/shared/i18n.ts';
 
 /** better-sqlite3 va node:sqlite ikkalasiga mos minimal interfeys. */
@@ -38,14 +37,14 @@ export const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[\s-]/g
 export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () => number } = {}) {
   const ttlDays = opts.ttlDays ?? 7;
   const now = opts.now ?? Date.now;
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, lang TEXT, theme TEXT, access INTEGER NOT NULL DEFAULT 0, granted_at INTEGER);
-    CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER);
-    CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, payment_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
-    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS codes_user ON codes (user_id);
-    CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id, status);
-  `);
+  for (const q of [
+    'CREATE TABLE IF NOT EXISTS profiles (id INTEGER PRIMARY KEY, lang TEXT, theme TEXT, access INTEGER NOT NULL DEFAULT 0, granted_at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, status TEXT NOT NULL, payment_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS codes_user ON codes (user_id)',
+    'CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id, status)',
+  ]) db.exec(q);   // har biri alohida: Durable Object SQL ham shuni qabul qiladi
   const fails = new Map<number, { count: number; reset: number }>();
 
   type ProfileRow = { lang: string | null; theme: string | null; access: number };
@@ -54,8 +53,9 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
   const grant = (id: number) => { ensure(id); db.prepare('UPDATE profiles SET access = 1, granted_at = ? WHERE id = ?').run(now(), id); };
 
   function newCode(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LEN));
     let code = '';
-    for (let i = 0; i < CODE_LEN; i++) code += ALPHABET[randomInt(ALPHABET.length)];
+    for (const b of bytes) code += ALPHABET[b & 31];   // alifbo 32 ta belgi: tanlov tekis taqsimlanadi
     return code;
   }
 
@@ -79,28 +79,30 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
       return r?.id ?? null;
     },
     createPayment(userId: number): number {
-      return Number(db.prepare("INSERT INTO payments (user_id, status, created_at) VALUES (?, 'pending', ?)").run(userId, now()).lastInsertRowid);
+      const row = db.prepare("INSERT INTO payments (user_id, status, created_at) VALUES (?, 'pending', ?) RETURNING id").get(userId, now()) as { id: number };
+      return Number(row.id);
     },
-    deletePayment(id: number) { db.prepare("DELETE FROM payments WHERE id = ? AND status = 'pending'").run(id); },
+    /** Adminga yetib bormagan chek: qator saqlanadi (ID qayta ishlatilmaydi), lekin kutilayotgan emas. */
+    failPayment(id: number) { db.prepare("UPDATE payments SET status = 'failed', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), id); },
     /** Rad etish: faqat kutilayotgan chek uchun, bir marta. Foydalanuvchi ID qaytadi. */
     rejectPayment(id: number): number | null {
       const r = db.prepare("SELECT user_id FROM payments WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
       if (!r) return null;
       const res = db.prepare("UPDATE payments SET status = 'rejected', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), id);
-      return Number(res.changes) === 1 ? r.user_id : null;
+      return Number(res.changes) > 0 ? r.user_id : null;
     },
     /** Tasdiqlash: chek holati o‘zgaradi va foydalanuvchiga bog‘langan yangi kod beriladi. Ikki marta bosilsa null. */
     approvePayment(id: number): { userId: number; code: string; expiresAt: number } | null {
       const r = db.prepare("SELECT user_id FROM payments WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
       if (!r) return null;
       const res = db.prepare("UPDATE payments SET status = 'approved', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), id);
-      if (Number(res.changes) !== 1) return null;
+      if (!(Number(res.changes) > 0)) return null;
       const created = now(), expiresAt = created + ttlDays * 86_400_000;
       for (;;) {
         const code = newCode();
         const ins = db.prepare("INSERT OR IGNORE INTO codes (code, user_id, status, payment_id, created_at, expires_at) VALUES (?, ?, 'unused', ?, ?, ?)")
           .run(code, r.user_id, id, created, expiresAt);
-        if (Number(ins.changes) === 1) return { userId: r.user_id, code, expiresAt };
+        if (Number(ins.changes) > 0) return { userId: r.user_id, code, expiresAt };
       }
     },
 
@@ -125,7 +127,7 @@ export function createAccess(db: SqliteLike, opts: { ttlDays?: number; now?: () 
         return fail('expired');
       }
       const res = db.prepare("UPDATE codes SET status = 'used', used_at = ? WHERE code = ? AND status = 'unused' AND user_id = ?").run(now(), code, userId);
-      if (Number(res.changes) !== 1) return fail('used');
+      if (!(Number(res.changes) > 0)) return fail('used');
       grant(userId);
       fails.delete(userId);
       return 'ok';

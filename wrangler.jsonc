@@ -1,0 +1,15 @@
+{
+  "name": "tejash",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/telegram", "/setup", "/healthz"]
+  },
+  "durable_objects": { "bindings": [{ "name": "TEJASH", "class_name": "Tejash" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tejash"] }],
+  // Har kuni 19:00 (Toshkent) = 14:00 UTC; har 10 daqiqada eslatmalar navbati
+  "triggers": { "crons": ["*/10 14 * * *"] },
+  "vars": { "PRICE_UZS": "10000", "CODE_TTL_DAYS": "7" }
+}

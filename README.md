@@ -12,7 +12,17 @@
   Eslatmalar faqat ruxsati borlarga yuboriladi. Ruxsatni olish: `/revoke KOD` yoki `/revoke ID`.
 - GitHub Pages (serversiz) versiyasida to‘lov tizimi ishlamaydi: u faqat server bilan ishlaydi.
 
-## 0. Renderga joylash (tavsiya, do‘stlar bilan ulashish uchun)
+## 0. Cloudflare Workers'ga joylash (bepul, kartasiz) — admin/to‘lov bilan
+
+1. Cloudflare → **Workers & Pages → Create → Import a repository** → shu GitHub repo.
+2. Build command: `npm ci && npm run build`, Deploy command: `npx wrangler deploy`.
+3. Worker → **Settings → Variables and Secrets** (tur: *Secret*): `BOT_TOKEN`, `DATA_KEY` (o‘zingiz o‘ylab topgan uzun tasodifiy qator; yo‘qotmang, o‘zgartirmang), `CARD_NUMBER`, `CARD_HOLDER`, `ADMIN_USERNAME`. Narx `wrangler.jsonc` da (`PRICE_UZS`).
+4. Brauzerda bir marta oching: `https://<worker-manzil>/setup` (webhook, menyu, buyruqlar o‘rnatiladi).
+5. Admin botga `/start` yozadi — admin ID avtomatik bog‘lanadi. Chek → admin tugmasi → kod.
+
+Ma’lumotlar bitta SQLite-li Durable Object'da saqlanadi (`worker/`), kunlik eslatma Cron Trigger orqali (19:00 Toshkent).
+
+## 0b. Renderga joylash (pullik, eski yo‘l)
 1. Bu papkani GitHub'ga yuklang (yangi bo‘sh repo).
 2. Brauzerda oching: `https://render.com/deploy?repo=https://github.com/<login>/<repo>`
 3. `BOT_TOKEN` ga @BotFather tokenini kiriting, Deploy bosing. `DATA_KEY` va manzil avtomatik.

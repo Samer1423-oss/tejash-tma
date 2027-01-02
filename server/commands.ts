@@ -132,7 +132,7 @@ async function receipt(ctx: Ctx, m: TgMessage, from: TgUser, lang: Lang) {
     ]] },
   }).catch(() => ({ ok: false }));
   if (!res.ok) {   // admin botni boshlamagan yoki xato: chek "osilib" qolmasin
-    ctx.access.deletePayment(id);
+    ctx.access.failPayment(id);
     await send(ctx, chat, t(lang, 'bot.receiptFail'));
     return;
   }
