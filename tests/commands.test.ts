@@ -213,3 +213,17 @@ test('/stats faqat admin uchun, raqamlar to‘g‘ri', async () => {
   assert.match(txt, /To‘lov kutilmoqda: 1/);
   void press;
 });
+
+test('/help: admin username va "Adminga yozish" tugmasi; to‘lov o‘chiq bo‘lsa yo‘q', async () => {
+  const a = setup(true, true);
+  await a.msg(USER, { text: '/help' });
+  const h = a.sent(USER)[0];
+  assert.match(h.text, /Talab va takliflar: @boss_admin/);
+  assert.equal(h.reply_markup.inline_keyboard[0][0].url, 'https://t.me/boss_admin');
+  const ru = setup(true, true);
+  await ru.msg(USER, { text: '/help' }, 'ru');
+  assert.match(ru.sent(USER)[0].text, /Пожелания и предложения: @boss_admin/);
+  const free = setup(false);
+  await free.msg(USER, { text: '/help' });
+  assert.ok(!/@/.test(free.sent(USER)[0].text.split('\n').slice(-1)[0]) && !free.sent(USER)[0].reply_markup);
+});

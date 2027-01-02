@@ -95,7 +95,9 @@ async function command(ctx: Ctx, chat: number, from: TgUser, lang: Lang, cmd: st
     case 'start':
       await send(ctx, chat, t(lang, ok ? 'bot.welcome' : 'bot.welcomeLocked') + (ok ? '' : promo(ctx, lang)), openApp(ctx, lang)); return;
     case 'help':
-      await send(ctx, chat, t(lang, 'bot.help') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : '')); return;
+      const admin = ctx.gate?.adminUsername;   // ADMIN_USERNAME (kichik harfda saqlanadi, Telegram uchun baribir bir xil)
+      await send(ctx, chat, t(lang, 'bot.help') + (admin ? t(lang, 'bot.helpContact', { admin: `@${admin}` }) : '') + (isAdmin(ctx, from.id) ? t(lang, 'bot.helpAdmin') : ''),
+        admin ? { reply_markup: { inline_keyboard: [[{ text: t(lang, 'bot.writeAdmin'), url: `https://t.me/${admin}` }]] } } : {}); return;
     case 'share': {
       const link = inviteLink(ctx.username, from.id);
       if (!link) { await send(ctx, chat, t(lang, 'bot.shareNoLink')); return; }

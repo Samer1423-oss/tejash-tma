@@ -157,7 +157,7 @@ const uz = {
   'bot.unknown': 'Tushunmadim. /help ni bosing.',
   'cmd.start': 'Ilovani ochish', 'cmd.pay': 'To‘lov ma’lumotlari', 'cmd.code': 'Kirish kodini kiritish',
   'cmd.status': 'Holatim', 'cmd.lang': 'Tilni tanlash', 'cmd.theme': 'Mavzuni tanlash', 'cmd.share': 'Do‘stlarga ulashish', 'cmd.help': 'Yordam',
-  'bot.friendProgress': 'Taklif: {n}/{goal}', 'bot.rewardUnlocked': '🎉 {goal} ta do‘st taklif qildingiz. Ilova siz uchun bepul ochildi!', 'bot.refPromo': '🎁 Yoki {goal} ta do‘st taklif qiling: ilova bepul ochiladi. Havola: /share', 'inv.promo': 'Yoki {goal} ta do‘stingizni taklif qiling: ilova bepul ochiladi.', 'inv.progress': '{n}/{goal} do‘st', 'bot.shareBtn': 'Do‘stlarga yuborish', 'bot.invited': 'Siz taklif qilgan do‘stlar: {n}', 'bot.friendJoined': '{name} sizning havolangiz orqali qo‘shildi 🎉',
+  'bot.friendProgress': 'Taklif: {n}/{goal}', 'bot.rewardUnlocked': '🎉 {goal} ta do‘st taklif qildingiz. Ilova siz uchun bepul ochildi!', 'bot.refPromo': '🎁 Yoki {goal} ta do‘st taklif qiling: ilova bepul ochiladi. Havola: /share', 'inv.promo': 'Yoki {goal} ta do‘stingizni taklif qiling: ilova bepul ochiladi.', 'inv.progress': '{n}/{goal} do‘st', 'bot.helpContact': '\n\n💬 Talab va takliflar: {admin}', 'bot.writeAdmin': 'Adminga yozish', 'bot.shareBtn': 'Do‘stlarga yuborish', 'bot.invited': 'Siz taklif qilgan do‘stlar: {n}', 'bot.friendJoined': '{name} sizning havolangiz orqali qo‘shildi 🎉',
   'bot.inviteText': 'Tejash: o‘zgaruvchan daromadda tejash yordamchisi',
   'inv.title': 'Do‘stlarni taklif qilish', 'inv.hint': 'Shaxsiy havolangiz. Do‘stingiz shu havola orqali kirsa, sizga xabar keladi.', 'inv.share': 'Ulashish', 'inv.copy': 'Nusxa olish', 'inv.copied': 'Nusxa olindi', 'inv.count': 'Taklif qilinganlar: {n}',
 
@@ -265,7 +265,7 @@ const ru: Record<Key, string> = {
   'bot.unknown': 'Не понял. Нажмите /help.',
   'cmd.start': 'Открыть приложение', 'cmd.pay': 'Реквизиты для оплаты', 'cmd.code': 'Ввести код доступа',
   'cmd.status': 'Мой статус', 'cmd.lang': 'Выбрать язык', 'cmd.theme': 'Выбрать тему', 'cmd.share': 'Поделиться с друзьями', 'cmd.help': 'Помощь',
-  'bot.friendProgress': 'Приглашено: {n}/{goal}', 'bot.rewardUnlocked': '🎉 Вы пригласили {goal} друзей. Приложение открыто для вас бесплатно!', 'bot.refPromo': '🎁 Или пригласите {goal} друзей: приложение откроется бесплатно. Ссылка: /share', 'inv.promo': 'Или пригласите {goal} друзей: приложение откроется бесплатно.', 'inv.progress': '{n}/{goal} друзей', 'bot.shareBtn': 'Отправить друзьям', 'bot.invited': 'Приглашено друзей: {n}', 'bot.friendJoined': '{name} присоединился(ась) по вашей ссылке 🎉',
+  'bot.friendProgress': 'Приглашено: {n}/{goal}', 'bot.rewardUnlocked': '🎉 Вы пригласили {goal} друзей. Приложение открыто для вас бесплатно!', 'bot.refPromo': '🎁 Или пригласите {goal} друзей: приложение откроется бесплатно. Ссылка: /share', 'inv.promo': 'Или пригласите {goal} друзей: приложение откроется бесплатно.', 'inv.progress': '{n}/{goal} друзей', 'bot.helpContact': '\n\n💬 Пожелания и предложения: {admin}', 'bot.writeAdmin': 'Написать админу', 'bot.shareBtn': 'Отправить друзьям', 'bot.invited': 'Приглашено друзей: {n}', 'bot.friendJoined': '{name} присоединился(ась) по вашей ссылке 🎉',
   'bot.inviteText': 'Tejash: помощник по накоплениям при нерегулярном доходе',
   'inv.title': 'Пригласить друзей', 'inv.hint': 'Ваша личная ссылка. Когда друг зайдёт по ней, вы получите уведомление.', 'inv.share': 'Поделиться', 'inv.copy': 'Копировать', 'inv.copied': 'Скопировано', 'inv.count': 'Приглашено: {n}',
 
@@ -372,7 +372,7 @@ const en: Record<Key, string> = {
   'bot.unknown': 'I did not understand. Press /help.',
   'cmd.start': 'Open the app', 'cmd.pay': 'Payment details', 'cmd.code': 'Enter access code',
   'cmd.status': 'My status', 'cmd.lang': 'Choose language', 'cmd.theme': 'Choose theme', 'cmd.share': 'Share with friends', 'cmd.help': 'Help',
-  'bot.friendProgress': 'Invited: {n}/{goal}', 'bot.rewardUnlocked': '🎉 You invited {goal} friends. The app is now unlocked for free!', 'bot.refPromo': '🎁 Or invite {goal} friends: the app unlocks for free. Link: /share', 'inv.promo': 'Or invite {goal} friends: the app unlocks for free.', 'inv.progress': '{n}/{goal} friends', 'bot.shareBtn': 'Send to friends', 'bot.invited': 'Friends you invited: {n}', 'bot.friendJoined': '{name} joined via your link 🎉',
+  'bot.friendProgress': 'Invited: {n}/{goal}', 'bot.rewardUnlocked': '🎉 You invited {goal} friends. The app is now unlocked for free!', 'bot.refPromo': '🎁 Or invite {goal} friends: the app unlocks for free. Link: /share', 'inv.promo': 'Or invite {goal} friends: the app unlocks for free.', 'inv.progress': '{n}/{goal} friends', 'bot.helpContact': '\n\n💬 Feedback and suggestions: {admin}', 'bot.writeAdmin': 'Message the admin', 'bot.shareBtn': 'Send to friends', 'bot.invited': 'Friends you invited: {n}', 'bot.friendJoined': '{name} joined via your link 🎉',
   'bot.inviteText': 'Tejash: a savings helper for irregular income',
   'inv.title': 'Invite friends', 'inv.hint': 'Your personal link. You will be notified when a friend joins through it.', 'inv.share': 'Share', 'inv.copy': 'Copy', 'inv.copied': 'Copied', 'inv.count': 'Invited: {n}',
 
