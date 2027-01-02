@@ -103,7 +103,7 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
           <input type="checkbox" checked={s[key]} className="!w-6 !min-h-0 size-6 accent-saving"
             onChange={e => { set({ [key]: e.target.checked }); if (e.target.checked && serverMode) tg?.requestWriteAccess?.(); }} /></label>)}
     </Card>
-    <Card className="space-y-2">
+    {!serverMode && <Card className="space-y-2">
       <Title>{t('set.data')}</Title>
       <div className="grid grid-cols-2 gap-2">
         <Button kind="soft" onClick={() => download('csv')}>{t('set.csv')}</Button>
@@ -116,6 +116,6 @@ export function Settings({ state, mutate }: { state: State; mutate: Mutate }) {
         if (await confirmAction(t('set.confirmWipe'))) mutate(() => emptyState());
       }}>{t('set.wipe')}</Button>
       {info && <p role="status" className="text-sm">{info}</p>}
-    </Card>
+    </Card>}
   </>;
 }
